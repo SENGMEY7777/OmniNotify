@@ -51,7 +51,6 @@ const logout = async (token) => {
     if (!token) {
         throw new Error("Invalid token");
     }
-
     await authModel.updateToken(token);
 }
 
