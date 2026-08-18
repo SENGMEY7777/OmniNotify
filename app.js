@@ -11,7 +11,7 @@ app.use(express.json());
 app.use(cors());
 
 
-const authRoutes = require('./routes/authRoute');
+const authRoutes = require('./routes/admin/authRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
