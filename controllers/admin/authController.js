@@ -4,7 +4,7 @@ const  sendResponse = require("../../utils/responeHelper");
 const login = async (req, res) => {
     try {
         const body = req.body || {};
-        const password = body.password ?? body.password_hash;
+        const password = body.password ?? body.password_hash ?? body.passwordHash;
         let result = await authService.login(body.email, password);
         sendResponse(res, 200, true, "Login successfully", result);
     }catch (error) {
