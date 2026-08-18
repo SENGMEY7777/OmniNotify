@@ -24,6 +24,13 @@ const createTemplate = async (event_type, title_template, body_template, channel
     return newTemplate;
 }
 
+const getAllTemplate = async () => {
+    const result = await template.getAll();
+
+    return result;
+}
+
 module.exports = {
-    createTemplate
+    createTemplate,
+    getAllTemplate
 }

@@ -37,8 +37,14 @@ const findByEventChannel = async (event_type, channel) => {
     return rows[0];
 }
 
+const getAll = async () => {
+    let [rows] = await pool.query("SELECT * FROM notification_templates");
+
+    return rows;
+}
 module.exports = {
     create,
     findByEventType,
-    findByEventChannel
+    findByEventChannel,
+    getAll
 }

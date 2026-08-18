@@ -6,6 +6,7 @@ const { eventSchema } = require("../../validators/admin/templateValidator");
 const templateController = require("../../controllers/admin/templateControler");
 
 router.post("/create", isLogin, validate(eventSchema), templateController.createTemplate);
-
+router.get("/getAll", isLogin, templateController.getAllTemplate);
+router.put("/:id", isLogin, templateController.updateTemplate);
 
 module.exports = router;
