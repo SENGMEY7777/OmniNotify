@@ -12,11 +12,13 @@ app.use(cors());
 
 
 const authRoutes = require('./routes/admin/authRoute');
+const templateRoutes = require('./routes/admin/templateRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
+app.use('/api/admin/template', templateRoutes);
 
-// Start the server
+
 app.listen(port, () => {
   console.log(`Server is running on http://localhost:${port}`);
 });
