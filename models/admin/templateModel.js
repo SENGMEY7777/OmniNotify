@@ -42,9 +42,28 @@ const getAll = async () => {
 
     return rows;
 }
+
+const update = async (template_id, is_active = 1) => {
+    const [result] = await pool.query(
+        "SELECT * FROM notification_templates WHERE template_id = ? LIMIT 1",
+        [template_id]
+    );
+
+    await pool.query(
+        "UPDATE notification_templates SET is_active = ? WHERE template_id = ?",
+        [is_active, result[0].template_id]
+    );
+
+    return {
+        ...result[0],
+        is_active
+    };
+}
 module.exports = {
     create,
     findByEventType,
     findByEventChannel,
-    getAll
+    findTemplateById,
+    getAll,
+    update
 }
