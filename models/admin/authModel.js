@@ -1,6 +1,5 @@
 const pool = require("../../configs/db");
 
-
 const findAdminByEmail = async (email) => {
     const [rows] = await pool.query(
         "SELECT user_id, full_name, email, phone_number, password_hash, role, status, created_at, updated_at FROM users WHERE email = ? AND role = 'admin' LIMIT 1",
@@ -9,7 +8,6 @@ const findAdminByEmail = async (email) => {
 
     return rows[0];
 }
-
 
 const findAdminById = async (id) => {
     const [rows] = await pool.query("SELECT user_id, full_name, email, phone_number, role, status, created_at, updated_at FROM users WHERE user_id = ? AND role = 'admin' LIMIT 1", [id]);
@@ -45,22 +43,18 @@ const setToken = async (userId, token) => {
 }
 
 const updateToken = async (token) => {
-    const [result] = await pool.query("UPDATE users SET token = NULL WHERE token = ?", [token]);
+    await pool.query(
+        "UPDATE users SET token = NULL WHERE token = ?",
+        [token]
+    );
+}
 
-    return result.affectedRows;
-};
-
-
-
-
-
-module.exports = {            
+module.exports = {
     findAdminByEmail,
-    findAdminById,                   
+    findAdminById,
     updatePasswordHash,
     findVerifyEmail,
     getToken,
     setToken,
     updateToken
-
 }
