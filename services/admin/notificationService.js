@@ -6,6 +6,13 @@ const getAllNotification = async () => {
     return result;
 }
 
+const  getAllDeliveryLogs = async (queryParams) => {
+    const resutl = await notifyModel.getAllLogs(queryParams);
+
+    return resutl;
+}
+
 module.exports = {
-    getAllNotification
+    getAllNotification,
+    getAllDeliveryLogs
 }

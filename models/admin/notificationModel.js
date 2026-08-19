@@ -1,20 +1,44 @@
 const pool = require("../../configs/db");
 
 const findNotifyById = async (id) => {
-    let [rows] = await pool.query("SELECT * FROM notifications WHERE notification_id = ? LIMIT 1", [id]);
+    const query = `
+        SELECT 
+            n.*, 
+            u.full_name, 
+            u.email, 
+            u.phone_number 
+        FROM notifications n
+        LEFT JOIN users u ON n.user_id = u.user_id
+        WHERE n.notification_id = ? 
+        LIMIT 1
+    `;
+    let [rows] = await pool.query(query, [id]);
 
     return rows[0];
-}
+};
 
-const getAll = async (page = 1, limit = 20) => {
-    const offset = (page - 1) * limit;
+const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_type, search } = {}) => {
+    const parsedLimit = Number(limit);
+    const offset = (Number(page) - 1) * parsedLimit;
+
+    let whereClause = `WHERE n.deleted_at IS NULL`;
+    const params = [];
+
+    if (status)     { whereClause += ` AND n.status = ?`;     params.push(status); }
+    if (channel)    { whereClause += ` AND n.channel = ?`;    params.push(channel); }
+    if (priority)   { whereClause += ` AND n.priority = ?`;   params.push(priority); }
+    if (event_type) { whereClause += ` AND n.event_type = ?`; params.push(event_type); }
+    if (search) {
+        whereClause += ` AND (n.title LIKE ? OR u.full_name LIKE ? OR u.email LIKE ?)`;
+        params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
 
     const [countResult] = await pool.query(`
         SELECT COUNT(*) AS total
         FROM notifications n
         INNER JOIN users u ON u.user_id = n.user_id
-        WHERE n.deleted_at IS NULL
-    `);
+        ${whereClause}
+    `, params);
 
     const total = countResult[0].total; 
 
@@ -36,25 +60,142 @@ const getAll = async (page = 1, limit = 20) => {
             u.email
         FROM notifications n
         INNER JOIN users u ON u.user_id = n.user_id
-        WHERE n.deleted_at IS NULL
+        ${whereClause}
         ORDER BY n.created_at DESC
         LIMIT ? OFFSET ?
         `,
-        [limit, offset]                
+        [...params, parsedLimit, offset]
     );
 
     return {
         data: rows,
         pagination: {
-            page,
-            limit,
-            total,
-            total_pages: Math.ceil(total / limit)
+            page: Number(page),
+            limit: parsedLimit,
+            total: total,
+            total_pages: Math.ceil(total / parsedLimit)
         }
     };
 };
 
+const getStats = async () => {
+    const [rows] = await pool.query(`
+        SELECT status, COUNT(*) AS count
+        FROM notifications
+        WHERE deleted_at IS NULL
+        GROUP BY status
+    `);
+
+    const stats = { PENDING: 0, QUEUED: 0, DELIVERED: 0, FAILED: 0, READ: 0, total: 0 };
+    rows.forEach(row => {
+        stats[row.status] = Number(row.count);
+        stats.total += Number(row.count);
+    });
+
+    return stats;
+};
+
+const getAllLogs = async ({ page = 1, limit = 20, status, provider, channel, search, notification_id } = {}) => {
+    const parsedLimit = Number(limit);
+    const offset = (Number(page) - 1) * parsedLimit;
+    let whereClause = `WHERE 1=1`;
+    const params = [];
+    // Filters
+    if (status) { whereClause += ` AND l.status = ?`; params.push(status); }
+    if (provider) { whereClause += ` AND l.provider = ?`; params.push(provider); }
+    if (channel) { whereClause += ` AND l.channel = ?`; params.push(channel); }
+    if (notification_id) { whereClause += ` AND l.notification_id = ?`; params.push(notification_id); }
+    
+    // Search (ស្វែងរកតាម Error Message, ឬ External Ref ID)
+    if (search) {
+        whereClause += ` AND (l.error_message LIKE ? OR l.external_ref_id LIKE ? OR n.title LIKE ?)`;
+        params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    // ១. Query រាប់ចំនួនសរុប (Total)
+    const [countResult] = await pool.query(`
+        SELECT COUNT(*) AS total
+        FROM notification_logs l
+        INNER JOIN notifications n ON l.notification_id = n.notification_id
+        ${whereClause}
+    `, params);
+    const total = countResult[0].total; 
+    // ២. Query ទាញយកទិន្នន័យ (Data)
+    // យើង JOIN ជាមួយ Notifications និង Users ដើម្បីឲ្យ Admin ឃើញថា Log នេះផ្ញើទៅអ្នកណា
+    const [rows] = await pool.query(   
+        `
+        SELECT
+            l.log_id,
+            l.notification_id,
+            l.channel,
+            l.provider,
+            l.external_ref_id,
+            l.status AS log_status,
+            l.attempt_count,
+            l.error_message,
+            l.executed_at,
+            l.responded_at,
+            n.title AS notification_title,
+            u.full_name AS sent_to_user
+        FROM notification_logs l
+        INNER JOIN notifications n ON l.notification_id = n.notification_id
+        LEFT JOIN users u ON n.user_id = u.user_id
+        ${whereClause}
+        ORDER BY l.executed_at DESC
+        LIMIT ? OFFSET ?
+        `,
+        [...params, parsedLimit, offset]               
+    );
+    return {
+        data: rows,
+        pagination: {
+            page: Number(page),
+            limit: parsedLimit,
+            total: total,
+            total_pages: Math.ceil(total / parsedLimit)
+        }
+    };
+};
+/**
+ * ២. ទាញយកប្រវត្តិផ្ញើ (Logs) នៃ Notification ណាមួយជាក់លាក់ (តាម ID)
+ * (ប្រើពេល Admin ចុចមើល Detail របស់ Notification ណាមួយ ហើយចង់ដឹងថាវាត្រូវបាន Retry ប៉ុន្មានដង)
+ */
+const getLogsByNotificationId = async (notification_id) => {
+    const query = `
+        SELECT *
+        FROM notification_logs
+        WHERE notification_id = ?
+        ORDER BY attempt_count ASC, executed_at ASC
+    `;
+    const [rows] = await pool.query(query, [notification_id]);
+    return rows;
+};
+
+const getLogStats = async () => {
+    const query = `
+        SELECT 
+            provider,
+            status,
+            COUNT(*) AS count
+        FROM notification_logs
+        GROUP BY provider, status
+    `;
+    const [rows] = await pool.query(query);
+    const stats = {};
+    rows.forEach(row => {
+        if (!stats[row.provider]) {
+            stats[row.provider] = { SUCCESS: 0, FAILED: 0, RETRYING: 0, total: 0 };
+        }
+        stats[row.provider][row.status] = Number(row.count);
+        stats[row.provider].total += Number(row.count);
+    });
+    return stats;
+};
+
 module.exports = {
     findNotifyById,
-    getAll
-}
+    getAll,
+    getStats,
+    getAllLogs,
+    getLogsByNotificationId,
+    getLogStats
+};

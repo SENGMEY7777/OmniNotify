@@ -10,6 +10,16 @@ const getAllNotification = async (req, res) => {
     }
 }
 
+const getAllDeliveryLogs = async (req, res) => {
+    try {
+        let result = await notifyService.getAllDeliveryLogs(req.query);
+        sendResponse(res, 200, true, "Get all delivery logs successfully", result);
+    }catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
+}
+
 module.exports = {
-    getAllNotification
+    getAllNotification,
+    getAllDeliveryLogs
 }

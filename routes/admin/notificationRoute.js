@@ -3,6 +3,7 @@ const isLogin = require("../../middlewares/auth");
 
 const notification = require("../../controllers/admin/notificationController");
 
-router.get("/getAll", isLogin, notification.getAllNotification);
+router.get("/", isLogin, notification.getAllNotification);
+router.get("/getLog", isLogin, notification.getAllDeliveryLogs);
 
 module.exports = router;
