@@ -19,7 +19,29 @@ const getAllDeliveryLogs = async (req, res) => {
     }
 }
 
+const getNotificationById = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const result = await notifyService.getNotificationById(id);
+        sendResponse(res, 200, true, "Get notification by id successfully", result);
+    }catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
+}
+
+const getState = async (req, res) => {
+    try {
+        let result = await notifyService.getState();
+        sendResponse(res, 200, true, "Get state successfully", result);
+    }catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
+
+}
+
 module.exports = {
     getAllNotification,
-    getAllDeliveryLogs
+    getAllDeliveryLogs,
+    getNotificationById,
+    getState
 }

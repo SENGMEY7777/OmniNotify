@@ -12,7 +12,23 @@ const  getAllDeliveryLogs = async (queryParams) => {
     return resutl;
 }
 
+const getNotificationById = async (id) => {
+    let result = await notifyModel.findNotifyById(id);
+    if(!result) {
+        throw new Error(`Notification with id '${id}' not found`);
+    }
+    return result;
+}
+
+const getState = async () => {
+    let result = await notifyModel.getLogStats();
+
+    return result;
+}
+
 module.exports = {
     getAllNotification,
-    getAllDeliveryLogs
+    getAllDeliveryLogs,
+    getNotificationById,
+    getState
 }
