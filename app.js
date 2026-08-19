@@ -13,10 +13,12 @@ app.use(cors());
 
 const authRoutes = require('./routes/admin/authRoute');
 const templateRoutes = require('./routes/admin/templateRoute');
+const notificationRoutes = require('./routes/admin/notificationRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
 app.use('/api/admin/template', templateRoutes);
+app.use('/api/admin/notification', notificationRoutes);
 
 
 app.listen(port, () => {
