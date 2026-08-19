@@ -41,8 +41,19 @@ const updateTemplate = async (req, res) => {
     }
 }
 
+const getTemplateById = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const result = await templateService.getTemplateById(id);
+        sendResponse(res, 200, true, "Get template by id successfully", result);
+    }catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
+}
+
 module.exports = {
     createTemplate,
     getAllTemplate,
-    updateTemplate
+    updateTemplate,
+    getTemplateById
 }

@@ -40,8 +40,18 @@ const updateTemplate = async (template_id, is_active = 1) => {
     return result;
 }
 
+const getTemplateById = async (template_id) => {
+    const checkTemplate = await template.findTemplateById(template_id);
+    if (!checkTemplate) {
+        throw new Error(`Template with id '${template_id}' not found`);
+    }
+
+    return checkTemplate;
+}
+
 module.exports = {
     createTemplate,
     getAllTemplate,
-    updateTemplate
+    updateTemplate,
+    getTemplateById
 }
