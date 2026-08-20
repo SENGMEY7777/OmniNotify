@@ -40,19 +40,31 @@ const register = async (body) => {
         updated_at: new Date(),
     });
 
+    await authModel.updateVerificationToken(
+        user_id,
+        verification_token,
+        verification_expires
+    );
+
     await sendVerificationEmail(email, verification_token);
 
     return await authModel.findUserById(user_id);
 };
 
 const verifyEmail = async (token) => {
-    if (!token) {
+    const verificationToken = String(token || '').trim();
+
+    if (!verificationToken) {
         throw new Error("Verification token is required");
     }
 
-    const user = await authModel.findByVerificationToken(token);
+    const user = await authModel.findByVerificationToken(verificationToken);
     if (!user) {
-        throw new Error("Verification token is invalid or expired");
+        throw new Error("Verification token is invalid");
+    }
+
+    if (!user.verification_expires || new Date(user.verification_expires) <= new Date()) {
+        throw new Error("Verification token has expired");
     }
 
     await authModel.verifyEmail(user.user_id);
