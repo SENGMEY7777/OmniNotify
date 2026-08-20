@@ -50,10 +50,21 @@ const register = async (body) => {
     return result;
 }
 
-const findByVerificationToken = async (token) => {
+const updateVerificationToken = async (user_id, verification_token, verification_expires) => {
     const [result] = await pool.query(
-        "SELECT user_id FROM users WHERE verification_token = ? AND verification_expires > NOW() LIMIT 1",
-        [token]
+        "UPDATE users SET verification_token = ?, verification_expires = ? WHERE user_id = ?",
+        [verification_token, verification_expires, user_id]
+    );
+
+    return result;
+};
+
+const findByVerificationToken = async (token) => {
+    const verificationToken = String(token || '').trim();
+
+    const [result] = await pool.query(
+        "SELECT user_id, verification_expires FROM users WHERE TRIM(verification_token) = TRIM(?) AND is_verified = 0 LIMIT 1",
+        [verificationToken]
     );
 
     return result[0];
@@ -71,6 +82,7 @@ module.exports = {
     findUserById,
     findPhoneNumber,
     register,
+    updateVerificationToken,
     findByVerificationToken,
     verifyEmail
 }
