@@ -1,69 +1,35 @@
 const transporter = require('../configs/mailler');
 
 // send verification link mail
-const sendVerificationEmail = async (to, token) => {
-  const verificationLink = `http://localhost:3000/api/auth/users/verify-email?token=${encodeURIComponent(token)}`;
+const sendVerificationEmail = async (to, token, fullName) => {
+  const verifyUrl = `http://localhost:3000/api/auth/users/verify-email?token=${encodeURIComponent(token)}`;
 
   await transporter.sendMail({
-    from: {
-      name: 'OmniNotify',
-      address: process.env.EMAIL_FROM || process.env.EMAIL,
-    },
+    from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
     to,
-    subject: 'OmniNotify - Confirm your email address',
+    subject: 'ផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email របស់អ្នក - OmniNotify',
     html: `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <style>
-        .container {
-          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-          line-height: 1.6;
-          color: #333;
-          max-width: 600px;
-          margin: 0 auto;
-          padding: 20px;
-          border: 1px solid #e1e1e1;
-          border-radius: 10px;
-        }
-        .header { text-align: center; padding-bottom: 20px; }
-        .button-container { text-align: center; margin: 30px 0; }
-        .button {
-          background-color: #4F46E5;
-          color: white !important;
-          padding: 12px 24px;
-          text-decoration: none;
-          border-radius: 5px;
-          font-weight: bold;
-          display: inline-block;
-        }
-        .footer { font-size: 12px; color: #888; text-align: center; margin-top: 30px; }
-        .link-alt { word-break: break-all; font-size: 11px; color: #999; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h2>Welcome to OmniNotify!</h2>
+      <div style="font-family: 'Khmer OS Siemreap', Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+        <div style="background: #4F46E5; padding: 20px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">សូមស្វាគមន៍មកកាន់ OmniNotify!</h1>
         </div>
-        <p>Hi there,</p>
-        <p>Thanks for signing up! Please confirm your email address to activate your account and get started.</p>
-        
-        <div class="button-container">
-          <a href="${verificationLink}" class="button">Verify Email Address</a>
+        <div style="padding: 30px;">
+          <p>សួស្តី <strong>${fullName}</strong>,</p>
+          <p>អរគុណសម្រាប់ការចុះឈ្មោះ! សូមចុចប៊ូតុងខាងក្រោមដើម្បីផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email របស់អ្នក និងចាប់ផ្តើមប្រើប្រាស់គណនី។</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${verifyUrl}" style="background: #4F46E5; color: #fff; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
+              ផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email
+            </a>
+          </div>
+          <p>តំណភ្ជាប់នេះនឹង <strong>ផុតសុពលភាពក្នុងរយៈពេល ៥ ម៉ោង</strong>។ ប្រសិនបើអ្នកមិនបានបង្កើតគណនីនេះទេ សូមព្រងើយកន្តើយចំពោះសារនេះ។</p>
+          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 20px 0;">
+          <p style="font-size: 12px; color: #999; text-align: center;">
+            &copy; ${new Date().getFullYear()} OmniNotify។ រក្សាសិទ្ធិគ្រប់យ៉ាង។<br>
+            ប្រសិនបើប៊ូតុងមិនដំណើរការ សូមចម្លងតំណភ្ជាប់ខាងក្រោមដាក់ក្នុង Browser៖<br>
+            <a href="${verifyUrl}" style="color: #4F46E5; font-size: 11px;">${verifyUrl}</a>
+          </p>
         </div>
-        
-        <p>This link will <strong>expire in 5 hours</strong>. If you did not create an account, no further action is required.</p>
-        
-        <div class="footer">
-          <p>&copy; ${new Date().getFullYear()} OmniNotify. All rights reserved.</p>
-          <p class="link-alt">If the button doesn't work, copy and paste this link into your browser:<br>
-          ${verificationLink}</p>
-        </div>
-      </div>
-    </body>
-    </html>
-    `
+      </div>`
   });
 };
 
