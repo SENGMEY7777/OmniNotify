@@ -9,6 +9,7 @@ router.post("/register", validate(registerSchema), authController.register);
 router.post("/login", validate(loginSchema), authController.login);
 router.get("/getAll", isLogin, authController.getAllUser);
 router.get("/me", isLogin, authController.getMe);
+router.delete("/logout", isLogin, authController.logout);
 
 router.get("/verify-email", authController.verifyEmail);
 router.post("/resent-verification", authController.resentVerification);

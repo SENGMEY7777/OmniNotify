@@ -58,11 +58,21 @@ const getMe = async (req, res) => {
     }
 }
 
+const logout = async (req, res) => {
+    try {
+        await authService.logout(req.token);
+        sendResponse(res, 200, true, "Logout successfully");
+    } catch (error) {
+        sendResponse(res, 500, false, error.message); 
+    }
+}
+
 module.exports = {
     register,
     verifyEmail,
     resentVerification,
     login,
     getAllUser,
-    getMe
+    getMe,
+    logout
 };

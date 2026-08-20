@@ -160,11 +160,20 @@ const getMe = async (user_id) => {
     return user;
 }
 
+const logout = async (token) => {
+    const user = await authModel.findToken(token);
+    if (!user) {
+        throw new Error("Invalid token");
+    }
+    await authModel.logout(token);
+}
+
 module.exports = {
     register,
     verifyEmail,
     resentVerification,
     login,
     getAll,
-    getMe
+    getMe,
+    logout
 };

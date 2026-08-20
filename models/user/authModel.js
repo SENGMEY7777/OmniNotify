@@ -107,6 +107,22 @@ const updateToken = async (userId, token) => {
     );
 };
 
+const findToken = async (token) => {
+    const [rows] = await pool.query(
+        "SELECT token FROM users WHERE token = ?",
+        [token]
+    );
+    return rows[0]?.token;
+}
+
+const logout = async (token) => {
+    await pool.query(
+        "UPDATE users SET token = NULL WHERE token = ?",
+        [token]
+    );
+};
+
+
 module.exports = {
     findUserByEmail,
     findUserByPwd,
@@ -119,4 +135,6 @@ module.exports = {
     verifyEmail,
     updatePasswordHash,
     updateToken,
+    findToken,
+    logout
 }
