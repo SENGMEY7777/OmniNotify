@@ -50,7 +50,7 @@ const register = async (body) => {
         verification_expires
     );
 
-    await sendVerificationEmail(email, verification_token);
+    await sendVerificationEmail(email, verification_token, full_name);
 
     return await authModel.findUserById(user_id);
 };
@@ -89,7 +89,7 @@ const resentVerification = async (email) => {
         verification_expires
     );
 
-    await sendVerificationEmail(email, verification_token);
+    await sendVerificationEmail(email, verification_token, user.full_name);
 };
 
 const login = async (email, password_hash) => {
