@@ -6,7 +6,7 @@ const validate = require("../../middlewares/validator");
 const { userSchema } = require("../../validators/admin/authValidator");
 
 router.post("/login", validate(userSchema), authController.login);
-router.post("/logout", isLogin, authController.logout);
+router.delete("/logout", isLogin, authController.logout);
 
 
 module.exports = router;
