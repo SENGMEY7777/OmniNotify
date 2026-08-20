@@ -26,6 +26,14 @@ const findUserById = async (user_id) => {
     return result[0];
 }
 
+const findAllUsers = async () => {
+    const [result] = await pool.query(
+        "SELECT user_id, full_name, email, phone_number, avatar_url, role, status, is_verified, is_active, created_at, updated_at FROM users ORDER BY created_at DESC"
+    );
+
+    return result;
+};
+
 const findPhoneNumber = async (phone_number) => {
     const [result] = await pool.query(
         "SELECT * FROM users WHERE phone_number = ? LIMIT 1",
@@ -103,6 +111,7 @@ module.exports = {
     findUserByEmail,
     findUserByPwd,
     findUserById,
+    findAllUsers,
     findPhoneNumber,
     register,
     updateVerificationToken,
