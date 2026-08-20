@@ -151,11 +151,20 @@ const getAll = async () => {
     return result;
 }
 
+const getMe = async (user_id) => {
+    const user = await authModel.findUserById(user_id);
+    if(!user){
+        throw new Error("User not found");
+    }
+
+    return user;
+}
 
 module.exports = {
     register,
     verifyEmail,
     resentVerification,
     login,
-    getAll 
+    getAll,
+    getMe
 };
