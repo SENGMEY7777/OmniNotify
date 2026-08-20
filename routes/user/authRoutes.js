@@ -7,6 +7,7 @@ const { registerSchema, loginSchema } = require("../../validators/user/authValid
 
 router.post("/register", validate(registerSchema), authController.register);
 router.post("/login", validate(loginSchema), authController.login);
+router.get("/getAll", isLogin, authController.getAllUser);
 
 router.get("/verify-email", authController.verifyEmail);
 router.post("/resent-verification", authController.resentVerification);
