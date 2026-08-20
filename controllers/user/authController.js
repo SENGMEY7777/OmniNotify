@@ -20,7 +20,17 @@ const verifyEmail = async (req, res) => {
     }
 };
 
+const resentVerification = async (req, res) => {
+    try {
+        await authService.resentVerification(req.body.email);
+        sendResponse(res, 200, true, "Resent verification successfully");
+    } catch (error) {
+        sendResponse(res, 400, false, error.message);
+    }
+};
+
 module.exports = {
     register,
     verifyEmail,
+    resentVerification
 };

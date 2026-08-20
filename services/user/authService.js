@@ -70,7 +70,26 @@ const verifyEmail = async (token) => {
     await authModel.verifyEmail(user.user_id);
 };
 
+const resentVerification = async (email) => {
+    const user = await authModel.findUserByEmail(email);
+    if (!user) {
+        throw new Error("Email not found");
+    }
+
+    const verification_token = crypto.randomBytes(32).toString("hex");
+    const verification_expires = new Date(Date.now() + 5 * 60 * 60 * 1000);
+
+    await authModel.updateVerificationToken(
+        user.user_id,
+        verification_token,
+        verification_expires
+    );
+
+    await sendVerificationEmail(email, verification_token);
+};
+
 module.exports = {
     register,
     verifyEmail,
+    resentVerification
 };
