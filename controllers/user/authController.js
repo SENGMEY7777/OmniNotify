@@ -39,9 +39,20 @@ const login = async (req, res) => {
     }
 };
 
+const getAllUser = async (req, res) => {
+    try {
+        const result = await authService.getAll();
+        sendResponse(res, 200, true, "Get all user successfully", result);
+    } catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
+    
+}
+
 module.exports = {
     register,
     verifyEmail,
     resentVerification,
     login,
+    getAllUser
 };
