@@ -2,13 +2,15 @@ const transporter = require('../configs/mailler');
 
 // send verification link mail
 const sendVerificationEmail = async (to, token) => {
-  const appUrl = (process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
-  const verificationLink = `${appUrl}/api/auth/user/verify-email?token=${encodeURIComponent(token)}`;
+  const verificationLink = `http://localhost:3000/api/auth/users/verify-email?token=${encodeURIComponent(token)}`;
 
   await transporter.sendMail({
-    from: process.env.EMAIL_FROM || process.env.EMAIL,
+    from: {
+      name: 'OmniNotify',
+      address: process.env.EMAIL_FROM || process.env.EMAIL,
+    },
     to,
-    subject: 'Confirm your email address',
+    subject: 'OmniNotify - Confirm your email address',
     html: `
     <!DOCTYPE html>
     <html>
@@ -42,7 +44,7 @@ const sendVerificationEmail = async (to, token) => {
     <body>
       <div class="container">
         <div class="header">
-          <h2>Welcome to AlumniNet!</h2>
+          <h2>Welcome to OmniNotify!</h2>
         </div>
         <p>Hi there,</p>
         <p>Thanks for signing up! Please confirm your email address to activate your account and get started.</p>
@@ -51,10 +53,10 @@ const sendVerificationEmail = async (to, token) => {
           <a href="${verificationLink}" class="button">Verify Email Address</a>
         </div>
         
-        <p>This link will <strong>expire in 15 minutes</strong>. If you did not create an account, no further action is required.</p>
+        <p>This link will <strong>expire in 5 hours</strong>. If you did not create an account, no further action is required.</p>
         
         <div class="footer">
-          <p>&copy; ${new Date().getFullYear()} AlumniNet Inc. All rights reserved.</p>
+          <p>&copy; ${new Date().getFullYear()} OmniNotify. All rights reserved.</p>
           <p class="link-alt">If the button doesn't work, copy and paste this link into your browser:<br>
           ${verificationLink}</p>
         </div>
@@ -68,7 +70,7 @@ const sendVerificationEmail = async (to, token) => {
 // send otp mail
 // const sendOTPEmail = async (to, otp, userName) => {
 //   await transporter.sendMail({
-//     from: `AlumniNet <noreply@alumninet.com>`,
+//     from: `OmniNotify <noreply@omninotify.com>`,
 //     to,
 //     subject: 'Your Password Reset Code',
 //     html: `
@@ -108,7 +110,7 @@ const sendVerificationEmail = async (to, token) => {
 //         <p>If you did not request this, please ignore this email or contact support if you have concerns.</p>
         
 //         <div class="footer" style="justify-content: center;">
-//           <p>&copy; ${new Date().getFullYear()} AlumniNet Inc. All rights reserved.</p>
+//           <p>&copy; ${new Date().getFullYear()} OmniNotify. All rights reserved.</p>
 //         </div>
 //       </div>
 //     </body>
@@ -122,7 +124,7 @@ const sendVerificationEmail = async (to, token) => {
 //   const resetLink = `${dbConfig.appUrl}/api/v1/g2/admin-acc/auth-ctr/verify-reset-password?token=${token}`;
 
 //   await transporter.sendMail({
-//     from: `AlumniNet <noreply@alumninet.com>`,
+//     from: `OmniNotify <noreply@omninotify.com>`,
 //     to,
 //     subject: 'Reset your password',
 //     html: `
@@ -170,7 +172,7 @@ const sendVerificationEmail = async (to, token) => {
 //         <p>This secure link will <strong>expire in 15 minutes</strong>. If you did not make this request, your password will remain secure and you can safely ignore this message.</p>
         
 //         <div class="footer">
-//           <p>&copy; ${new Date().getFullYear()} AlumniNet Inc. All rights reserved.</p>
+//           <p>&copy; ${new Date().getFullYear()} OmniNotify. All rights reserved.</p>
 //           <p class="link-alt">Trouble with the button? Copy and paste this URL into your browser:<br>
 //           ${resetLink}</p>
 //         </div>
@@ -184,7 +186,7 @@ const sendVerificationEmail = async (to, token) => {
 // // send password reset success alert
 // const sendPasswordResetSuccessEmail = async (to) => {
 //   await transporter.sendMail({
-//     from: `AlumniNet <noreply@alumninet.com>`,
+//     from: `OmniNotify <noreply@omninotify.com>`,
 //     to,
 //     subject: 'Security Notice: Password Changed Successfully',
 //     html: `
@@ -230,7 +232,7 @@ const sendVerificationEmail = async (to, token) => {
 //         </div>
         
 //         <div class="footer">
-//           <p>&copy; ${new Date().getFullYear()} AlumniNet Inc. All rights reserved.</p>
+//           <p>&copy; ${new Date().getFullYear()} OmniNotify. All rights reserved.</p>
 //         </div>
 //       </div>
 //     </body>
