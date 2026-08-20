@@ -21,6 +21,7 @@ app.use('/api/auth/admin', authRoutes);
 app.use('/api/admin/template', templateRoutes);
 app.use('/api/admin/notification', notificationRoutes);
 app.use('/api/auth/user', userRoutes);
+app.use('/api/auth/users', userRoutes);
 
 
 app.listen(port, () => {
