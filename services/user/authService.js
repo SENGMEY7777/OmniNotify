@@ -145,9 +145,17 @@ const login = async (email, password_hash) => {
     };
 };
 
+const getAll = async () => {
+    const result = await authModel.findAllUsers();
+
+    return result;
+}
+
+
 module.exports = {
     register,
     verifyEmail,
     resentVerification,
     login,
+    getAll 
 };
