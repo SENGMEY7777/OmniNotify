@@ -29,8 +29,19 @@ const resentVerification = async (req, res) => {
     }
 };
 
+const login = async (req, res) => {
+    try {
+        const { email, password_hash } = req.validateBody || req.body || {};
+        const result = await authService.login(email, password_hash);
+        sendResponse(res, 200, true, "Login successfully", result);
+    } catch (error) {
+        sendResponse(res, 401, false, error.message);
+    }
+};
+
 module.exports = {
     register,
     verifyEmail,
-    resentVerification
+    resentVerification,
+    login,
 };

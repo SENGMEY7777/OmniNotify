@@ -4,13 +4,11 @@ const jwt = require("jsonwebtoken");
 const jwtConfig = require("../../configs/jwt");
 
 const login = async (email, password) => {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const plainPassword = String(password || '');
-    if (!normalizedEmail || !plainPassword) {
+    if (!email || !password) {
         throw new Error("Invalid email or password");
     }
 
-    const admin = await authModel.findAdminByEmail(normalizedEmail);
+    const admin = await authModel.findAdminByEmail(email);
     if (!admin || !admin.status) {
         throw new Error("Invalid email or password");
     }
@@ -18,14 +16,14 @@ const login = async (email, password) => {
     
     const isBcryptHash = typeof admin.password_hash === 'string' && /^\$2[aby]?\$\d{2}\$/.test(admin.password_hash);
     const isPasswordMatch = isBcryptHash
-        ? await bcrypt.compare(plainPassword, admin.password_hash)
-        : plainPassword === admin.password_hash;
+        ? await bcrypt.compare(password, admin.password_hash)
+        : password === admin.password_hash;
     if (!isPasswordMatch) {
         throw new Error("Invalid email or password");
     }
 
     if (!isBcryptHash) {
-        const upgradedHash = await bcrypt.hash(plainPassword, 12);
+        const upgradedHash = await bcrypt.hash(password, 12);
         await authModel.updatePasswordHash(admin.user_id, upgradedHash);
     }
     

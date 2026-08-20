@@ -33,7 +33,7 @@ const registerSchema = Joi.object({
     "any.required": "Phone number is required",
   }),
 
-  password: Joi.string()
+  password_hash: Joi.string()
     .pattern(passwordRegex)
     .required()
     .messages({
@@ -47,6 +47,27 @@ const registerSchema = Joi.object({
   status: Joi.number().valid(0, 1).optional(),
 }).unknown(true);
 
+const loginSchema = Joi.object({
+  email: Joi.string()
+    .trim()
+    .lowercase()
+    .pattern(emailRegex)
+    .max(254)
+    .required()
+    .messages({
+      "string.empty": "Email is required",
+      "string.pattern.base": "Please provide a valid email address",
+      "string.max": "Email must not exceed 254 characters",
+      "any.required": "Email is required",
+    }),
+
+  password_hash: Joi.string().min(1).required().messages({
+    "string.empty": "Password is required",
+    "any.required": "Password is required",
+  }),
+}).unknown(true);
+
 module.exports = {
   registerSchema,
+  loginSchema,
 };

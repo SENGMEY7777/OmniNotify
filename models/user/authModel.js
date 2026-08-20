@@ -9,6 +9,14 @@ const findUserByEmail = async (email) => {
     return result[0];
 }
 
+const findUserByPwd = async (password_hash) => {
+    const [result] = await pool.query(
+        "SELECT * FROM users WHERE password_hash = ? LIMIT 1",
+        [password_hash]
+    );
+
+    return result[0];
+}
 const findUserById = async (user_id) => {
     const [result] = await pool.query(
         "SELECT user_id, full_name, email, phone_number, avatar_url, role, status, is_verified, is_active, created_at, updated_at FROM users WHERE user_id = ? LIMIT 1",
@@ -77,12 +85,29 @@ const verifyEmail = async (user_id) => {
     );
 };
 
+const updatePasswordHash = async (userId, passwordHash) => {
+    await pool.query(
+        "UPDATE users SET password_hash = ? WHERE user_id = ?",
+        [passwordHash, userId]
+    );
+};
+
+const updateToken = async (userId, token) => {
+    await pool.query(
+        "UPDATE users SET token = ? WHERE user_id = ?",
+        [token, userId]
+    );
+};
+
 module.exports = {
     findUserByEmail,
+    findUserByPwd,
     findUserById,
     findPhoneNumber,
     register,
     updateVerificationToken,
     findByVerificationToken,
-    verifyEmail
+    verifyEmail,
+    updatePasswordHash,
+    updateToken,
 }
