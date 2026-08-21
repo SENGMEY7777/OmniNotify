@@ -32,7 +32,10 @@ const resentVerification = async (req, res) => {
 const login = async (req, res) => {
     try {
         const { email, password_hash } = req.validateBody || req.body || {};
-        const result = await authService.login(email, password_hash);
+        const result = await authService.login(email, password_hash, {
+            ip: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress,
+            userAgent: req.headers["user-agent"] || "Unknown"
+        });
         sendResponse(res, 200, true, "Login successfully", result);
     } catch (error) {
         sendResponse(res, 401, false, error.message);
