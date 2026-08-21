@@ -1,4 +1,38 @@
 const notifyModel = require('../../models/admin/notificationModel');
+const templateModel = require('../../models/admin/templateModel');
+const { v4: uuidv4 } = require('uuid');
+
+const createNotification = async (body) => {
+    const { template_id: requestedTemplateId, user_id, event_type, title, body: message, channel = 'PUSH', priority = 'NORMAL', metadata = {} } = body;
+
+    if (!user_id || !title || !message) {
+        throw new Error('user_id, title and body are required');
+    }
+
+    const template = requestedTemplateId
+        ? await templateModel.findTemplateById(requestedTemplateId)
+        : await templateModel.findByEventType(event_type || 'SYSTEM_ALERT');
+
+    if (!template) {
+        throw new Error('template_id is required, or create a template for this event_type first');
+    }
+
+    const notification = {
+        notification_id: uuidv4(),
+        template_id: template.template_id,
+        user_id,
+        event_type: event_type || 'SYSTEM_ALERT',
+        title,
+        body: message,
+        channel,
+        priority,
+        status: 'PENDING',
+        metadata
+    };
+
+    await notifyModel.create(notification);
+    return notification;
+};
 
 const getAllNotification = async () => {
     let result = await notifyModel.getAll();
@@ -27,6 +61,7 @@ const getState = async () => {
 }
 
 module.exports = {
+    createNotification,
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,
