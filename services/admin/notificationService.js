@@ -65,6 +65,8 @@ const getNotificationById = async (id) => {
     return sanitizeNotification(result);
 }
 
+const markQueued = (id) => notifyModel.updateStatus(id, "QUEUED");
+
 const updateNotification = async (id, body = {}) => {
     if (!(await notifyModel.update(id, body))) {
         throw new Error(`Notification with id '${id}' not found`);
@@ -84,6 +86,7 @@ module.exports = {
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,
+    markQueued,
     updateNotification,
     sanitizeNotification,
     getState
