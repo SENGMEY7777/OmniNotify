@@ -1,21 +1,19 @@
 const notifyService = require("../../services/admin/notificationService");
 const sendResponse = require("../../utils/responeHelper");
 const { emitNotification } = require("../../configs/socked");
-const { deliverNotification } = require("../../services/notificationDeliveryService");
+const { enqueueNotification } = require("../../services/notificationQueueService");
 
 const createNotification = async (req, res) => {
     try {
-        const result = await notifyService.createNotification(req.body || {});
+        const result = await notifyService.createNotification(req.validateBody || req.body || {});
         const channel = String(result.channel || "IN_APP").toUpperCase();
         if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
             emitNotification(req.app.get("io"), result.user_id, result);
         }
-        try {
-            await deliverNotification(result);
-        } catch (deliveryError) {
-            console.error(`Notification delivery failed (${channel}):`, deliveryError.message);
-        }
-        sendResponse(res, 201, true, "Notification created successfully", notifyService.sanitizeNotification(result));
+        await enqueueNotification(result);
+        await notifyService.markQueued(result.notification_id);
+        const response = notifyService.sanitizeNotification({ ...result, status: "QUEUED" });
+        sendResponse(res, 201, true, "Notification queued successfully", response);
     } catch (error) {
         sendResponse(res, 400, false, error.message);
     }
