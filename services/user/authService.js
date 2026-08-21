@@ -5,15 +5,95 @@ const jwtConfig = require("../../configs/jwt");
 const { v4: uuidv4 } = require("uuid");
 const crypto = require("crypto");
 const { sendVerificationEmail } = require("../../utils/mailService");
+const notificationModel = require("../../models/admin/notificationModel");
+const templateModel = require("../../models/admin/templateModel");
+const { emitNotification } = require("../../configs/socked");
+const { deliverNotification } = require("../notificationDeliveryService");
+
+const getDeviceName = (userAgent = "") => {
+    const browser = userAgent.includes("Edg/") ? "Edge"
+        : userAgent.includes("Chrome/") ? "Chrome"
+        : userAgent.includes("Firefox/") ? "Firefox"
+        : userAgent.includes("Safari/") ? "Safari"
+        : "Unknown browser";
+    const os = userAgent.includes("Windows") ? "Windows"
+        : userAgent.includes("Android") ? "Android"
+        : userAgent.includes("iPhone") || userAgent.includes("iPad") ? "iOS"
+        : userAgent.includes("Mac OS") ? "macOS"
+        : userAgent.includes("Linux") ? "Linux"
+        : "Unknown OS";
+    return `${browser} / ${os}`;
+};
+
+const createLoginAlert = async (user, token, requestMeta = {}) => {
+    try {
+        let template = await templateModel.findByEventType("USER_LOGIN")
+            || await templateModel.findByEventType("SYSTEM_ALERT");
+        if (!template) {
+            const templates = await templateModel.getAll();
+            template = templates[0];
+        }
+        if (!template) throw new Error("No notification template exists for login alert");
+
+        const channel = String(process.env.LOGIN_ALERT_CHANNEL || "IN_APP").toUpperCase();
+        const storedChannel = channel === "IN_APP" ? "PUSH" : channel;
+        if (channel === "TELEGRAM" && !process.env.TELEGRAM_LOGIN_CHAT_ID) {
+            throw new Error("TELEGRAM_LOGIN_CHAT_ID is not configured");
+        }
+        const loginTime = new Date().toLocaleString("en-GB", {
+            timeZone: "Asia/Phnom_Penh",
+            hour12: true
+        });
+        const device = getDeviceName(requestMeta.userAgent);
+        const ip = requestMeta.ip || "Unknown IP";
+        const alertBody = [
+            "There was a login to your account.",
+            "Email: " + user.email,
+            "Device: " + device,
+            "IP: " + ip,
+            "Time: " + loginTime,
+            "",
+            "If this was not you, please change your password immediately."
+        ].join("\n");
+
+        const notification = {
+            notification_id: uuidv4(),
+            template_id: template.template_id,
+            user_id: user.user_id,
+            event_type: "USER_LOGIN",
+            title: "Security Alert - OmniNotify",
+            body: alertBody,
+            channel: storedChannel,
+            priority: "HIGH",
+            status: "PENDING",
+            metadata: {
+                login_method: "password",
+                token_issued: true,
+                ...(channel === "TELEGRAM" && (user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID)
+                    ? { telegram_chat_id: user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID }
+                    : {})
+            }
+        };
+
+        await notificationModel.create(notification);
+
+        if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
+            emitNotification(global.appIo, user.user_id, notification);
+        }
+
+        await deliverNotification(notification);
+        console.log(`Login alert sent: ${channel} -> ${user.email}`);
+        return notification;
+    } catch (error) {
+        console.error("Login alert delivery failed:", error.message);
+        return null;
+    }
+};
 
 const register = async (body) => {
     const full_name = String(body.full_name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const phone_number = String(body.phone_number || "").trim();
-
-    if (!full_name || !email || !phone_number || !body.password_hash) {
-        throw new Error("All required fields must be provided");
-    }
 
     const checkEmail = await authModel.findUserByEmail(email);
     if (checkEmail) {
@@ -92,7 +172,7 @@ const resentVerification = async (email) => {
     await sendVerificationEmail(email, verification_token, user.full_name);
 };
 
-const login = async (email, password_hash) => {
+const login = async (email, password_hash, requestMeta = {}) => {
     if (!email || !password_hash) {
         throw new Error("Invalid email or password");
     }
@@ -128,6 +208,8 @@ const login = async (email, password_hash) => {
 
     await authModel.updateToken(user.user_id, token);
 
+    await createLoginAlert(user, token, requestMeta);
+
     return {
         token,
         user: {
@@ -139,8 +221,12 @@ const login = async (email, password_hash) => {
             status: Boolean(user.status),
             is_verified: Boolean(user.is_verified),
             is_active: Boolean(user.is_active),
-            created_at: user.created_at,
-            updated_at: user.updated_at,
+            created_at: user.created_at
+                ? new Date(user.created_at).toISOString()
+                : null,
+            updated_at: user.updated_at
+                ? new Date(user.updated_at).toISOString()
+                : null,
         },
     };
 };
