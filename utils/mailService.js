@@ -43,6 +43,27 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
   });
 };
 
+const sendLoginAlertEmail = async (email, fullName, ipAddress) => {
+    const mailOptions = {
+        from: '"OmniNotify Security" <security@omninotify.com>',
+        to: email,
+        subject: 'ដំណឹងសុវត្ថិភាព៖ មានការចូលប្រើប្រាស់គណនីរបស់អ្នក',
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto;">
+                <h2>សួស្តី ${fullName},</h2>
+                <p>យើងបានរកឃើញថាមានការ Login ចូលគណនីរបស់អ្នកនៅពេលនេះ។</p>
+                <ul>
+                    <li><strong>ពេលវេលា:</strong> ${new Date().toLocaleString()}</li>
+                    <li><strong>IP Address:</strong> ${ipAddress}</li>
+                </ul>
+                <p style="color: red;">ប្រសិនបើនេះមិនមែនជាអ្នកទេ សូមផ្លាស់ប្តូរលេខសម្ងាត់របស់អ្នកជាបន្ទាន់!</p>
+            </div>
+        `
+    };
+    transporter.sendMail(mailOptions).catch(console.error);
+};
+
+
 // send otp mail
 // const sendOTPEmail = async (to, otp, userName) => {
 //   await transporter.sendMail({
@@ -220,4 +241,5 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
 module.exports = {
   sendVerificationEmail,
   sendNotificationEmail,
+  sendLoginAlertEmail
 };
