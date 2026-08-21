@@ -2,6 +2,7 @@ const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const jwtConfig = require("./jwt");
 const authModel = require("../models/user/authModel");
+const notificationModel = require("../models/user/notificationModel");
 
 const setupSocked = (httpServer) => {
     const io = new Server(httpServer, {
@@ -26,12 +27,25 @@ const setupSocked = (httpServer) => {
         }
     });
 
-    io.on("connection", (socket) => {
+    io.on("connection", async (socket) => {
         const user_id = socket.decoded.id;
         const roomName = `user-${user_id}`;
 
         socket.join(roomName);
         console.log(`User ${user_id} connected & joined ${roomName}`);
+
+        // Login happens before the client can connect with the new JWT.
+        // Replay the unread login alert after the socket joins the room.
+        try {
+            const pendingLogin = await notificationModel.getLatestUnreadLogin(user_id);
+            if (pendingLogin) {
+                socket.emit("new_notification", pendingLogin);
+                socket.emit("notification", pendingLogin);
+            }
+        } catch (error) {
+            console.error("Unable to load pending login notification:", error.message);
+        }
+
         socket.on("disconnect", (reason) => {
             console.log(`User ${user_id} disconnected: ${reason}`);
         });
