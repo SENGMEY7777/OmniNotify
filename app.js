@@ -20,6 +20,7 @@ const authRoutes = require('./routes/admin/authRoute');
 const templateRoutes = require('./routes/admin/templateRoute');
 const notificationRoutes = require('./routes/admin/notificationRoute');
 const userRoutes = require('./routes/user/authRoutes');
+const userNotificationRoutes = require('./routes/user/notificationRoutes');
 
 
 app.use('/api/auth/admin', authRoutes);
@@ -29,6 +30,8 @@ app.use('/api/admin/template', templateRoutes);
 app.use('/api/admin/notification', notificationRoutes);
 app.use('/api/auth/user', userRoutes);
 app.use('/api/auth/users', userRoutes);
+app.use('/api/auth/user', userNotificationRoutes);
+app.use('/api/auth/users', userNotificationRoutes);
 
 
 const io = setupSocked(httpServer);
