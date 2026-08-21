@@ -122,6 +122,38 @@ const logout = async (token) => {
     );
 };
 
+const saveTelegramLinkToken = async (userId, token, expiresAt) => {
+    await pool.query(
+        `UPDATE users
+            SET telegram_link_token = ?, telegram_link_expires = ?
+          WHERE user_id = ?`,
+        [token, expiresAt, userId]
+    );
+};
+
+const linkTelegramChat = async (token, chatId) => {
+    const [rows] = await pool.query(
+        `SELECT user_id FROM users
+          WHERE telegram_link_token = ?
+            AND telegram_link_expires > NOW()
+          LIMIT 1`,
+        [token]
+    );
+    const user = rows[0];
+    if (!user) return null;
+
+    await pool.query(
+        `UPDATE users
+            SET telegram_chat_id = ?,
+                telegram_link_token = NULL,
+                telegram_link_expires = NULL,
+                updated_at = NOW()
+          WHERE user_id = ?`,
+        [String(chatId), user.user_id]
+    );
+    return user.user_id;
+};
+
 
 module.exports = {
     findUserByEmail,
@@ -137,4 +169,6 @@ module.exports = {
     updateToken,
     findToken,
     logout
+    ,saveTelegramLinkToken,
+    linkTelegramChat
 }
