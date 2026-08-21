@@ -14,4 +14,6 @@ router.delete("/logout", isLogin, authController.logout);
 router.get("/verify-email", authController.verifyEmail);
 router.post("/resent-verification", authController.resentVerification);
 
+
+
 module.exports = router;
