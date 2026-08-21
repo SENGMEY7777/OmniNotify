@@ -61,6 +61,16 @@ const update = async (notificationId, values) => {
     return result.affectedRows > 0;
 };
 
+const updateStatus = async (notificationId, status) => {
+    const [result] = await pool.query(
+        `UPDATE notifications
+            SET status = ?
+          WHERE notification_id = ? AND deleted_at IS NULL`,
+        [status, notificationId]
+    );
+    return result.affectedRows > 0;
+};
+
 const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_type, search } = {}) => {
     const parsedLimit = Number(limit);
     const offset = (Number(page) - 1) * parsedLimit;
@@ -238,6 +248,7 @@ const getLogStats = async () => {
 module.exports = {
     create,
     update,
+    updateStatus,
     findNotifyById,
     getAll,
     getStats,
