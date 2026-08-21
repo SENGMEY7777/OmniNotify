@@ -33,6 +33,16 @@ const sendVerificationEmail = async (to, token, fullName) => {
   });
 };
 
+const sendNotificationEmail = async (to, title, message, metadata = {}) => {
+  await transporter.sendMail({
+    from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
+    to,
+    subject: title,
+    text: message,
+    html: `<h2>${title}</h2><p>${message}</p><pre>${JSON.stringify(metadata, null, 2)}</pre>`
+  });
+};
+
 // send otp mail
 // const sendOTPEmail = async (to, otp, userName) => {
 //   await transporter.sendMail({
@@ -209,4 +219,5 @@ const sendVerificationEmail = async (to, token, fullName) => {
 
 module.exports = {
   sendVerificationEmail,
+  sendNotificationEmail,
 };
