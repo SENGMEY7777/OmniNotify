@@ -17,6 +17,28 @@ const findNotifyById = async (id) => {
     return rows[0];
 };
 
+const create = async (notification) => {
+    const [result] = await pool.query(
+        `INSERT INTO notifications
+        (notification_id, template_id, user_id, event_type, title, body, channel,
+         priority, status, metadata, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+        [
+            notification.notification_id,
+            notification.template_id,
+            notification.user_id,
+            notification.event_type,
+            notification.title,
+            notification.body,
+            notification.channel,
+            notification.priority,
+            notification.status,
+            JSON.stringify(notification.metadata || {})
+        ]
+    );
+    return result;
+};
+
 const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_type, search } = {}) => {
     const parsedLimit = Number(limit);
     const offset = (Number(page) - 1) * parsedLimit;
@@ -192,6 +214,7 @@ const getLogStats = async () => {
 };
 
 module.exports = {
+    create,
     findNotifyById,
     getAll,
     getStats,
