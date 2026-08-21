@@ -1,4 +1,5 @@
 const TELEGRAM_API_TIMEOUT_MS = 30000;
+const authModel = require("../models/user/authModel");
 
 const telegramRequest = async (token, method, payload = {}) => {
     const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -53,6 +54,15 @@ const bootTelegramBot = async () => {
                     await telegramRequest(token, "sendMessage", {
                         chat_id: message.chat.id,
                         text: `Your Telegram chat ID is ${message.chat.id}. Use this value as metadata.telegram_chat_id.`
+                    });
+                } else if (message.text.trim().toLowerCase().startsWith("/start link_")) {
+                    const linkToken = message.text.trim().slice("/start link_".length);
+                    const userId = await authModel.linkTelegramChat(linkToken, message.chat.id);
+                    await telegramRequest(token, "sendMessage", {
+                        chat_id: message.chat.id,
+                        text: userId
+                            ? "Telegram account linked successfully."
+                            : "This Telegram link is invalid or expired."
                     });
                 }
             }
