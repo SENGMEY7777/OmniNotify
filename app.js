@@ -1,5 +1,8 @@
 const express = require('express');
 const dotenv = require('dotenv');
+const http = require('http');
+const setupSocked = require('./configs/socked');
+const { bootTelegramBot } = require('./configs/telegram');
 const cors = require('cors');
 
 
@@ -8,6 +11,8 @@ const app = express();
 
 const port = process.env.PORT || 3000;
 app.use(express.json());
+const httpServer = http.createServer(app);
+
 app.use(cors());
 
 
@@ -18,12 +23,36 @@ const userRoutes = require('./routes/user/authRoutes');
 
 
 app.use('/api/auth/admin', authRoutes);
+// Admin notification alias kept for clients using the /api/auth/admin prefix.
+app.use('/api/auth/admin/notification', notificationRoutes);
 app.use('/api/admin/template', templateRoutes);
 app.use('/api/admin/notification', notificationRoutes);
 app.use('/api/auth/user', userRoutes);
 app.use('/api/auth/users', userRoutes);
 
 
-app.listen(port, () => {
-  console.log(`Server is running on http://localhost:${port}`);
+const io = setupSocked(httpServer);
+
+app.set('io', io);
+
+const startServer = async () => {
+  const telegramBot = await bootTelegramBot();
+  app.set('telegramBot', telegramBot);
+
+  httpServer.listen(port, () => {
+    console.log(`Server is running on http://localhost:${port}`);
+  });
+
+  const shutdown = () => {
+    telegramBot?.stop();
+    httpServer.close();
+  };
+
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+};
+
+startServer().catch((error) => {
+  console.error(`Server startup failed: ${error.message}`);
+  process.exitCode = 1;
 });
