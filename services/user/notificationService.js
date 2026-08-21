@@ -1,6 +1,15 @@
 const notificationModel = require("../../models/user/notificationModel");
 
-const getNotifications = (userId, query) => notificationModel.getForUser(userId, query);
+const getNotifications = async (userId, query) => {
+    const notifications = await notificationModel.getForUser(userId, query);
+
+    return notifications.map(({ read_at, created_at, ...notification }) => ({
+        ...notification,
+        is_read: read_at !== null,
+        read_at,
+        created_at,
+    }));
+};
 
 const markAsRead = async (notificationId, userId) => {
     if (!(await notificationModel.markRead(notificationId, userId))) {

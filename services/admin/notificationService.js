@@ -2,6 +2,17 @@ const notifyModel = require('../../models/admin/notificationModel');
 const templateModel = require('../../models/admin/templateModel');
 const { v4: uuidv4 } = require('uuid');
 
+const sanitizeNotification = (notification) => {
+    if (!notification || typeof notification !== "object") return notification;
+
+    const metadata = notification.metadata && typeof notification.metadata === "object"
+        ? { ...notification.metadata }
+        : {};
+    delete metadata.telegram_chat_id;
+
+    return { ...notification, metadata };
+};
+
 const createNotification = async (body) => {
     const { template_id: requestedTemplateId, user_id, event_type, title, body: message, channel = 'PUSH', priority = 'NORMAL', metadata = {} } = body;
 
@@ -51,8 +62,16 @@ const getNotificationById = async (id) => {
     if(!result) {
         throw new Error(`Notification with id '${id}' not found`);
     }
-    return result;
+    return sanitizeNotification(result);
 }
+
+const updateNotification = async (id, body = {}) => {
+    if (!(await notifyModel.update(id, body))) {
+        throw new Error(`Notification with id '${id}' not found`);
+    }
+
+    return sanitizeNotification(await notifyModel.findNotifyById(id));
+};
 
 const getState = async () => {
     let result = await notifyModel.getLogStats();
@@ -65,5 +84,7 @@ module.exports = {
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,
+    updateNotification,
+    sanitizeNotification,
     getState
 }

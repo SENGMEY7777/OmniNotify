@@ -10,7 +10,7 @@ const getForUser = async (userId, { page = 1, limit = 20, unread } = {}) => {
 
     const [rows] = await pool.query(
         `SELECT n.notification_id, n.event_type, n.title, n.body, n.channel,
-                n.priority, n.status, n.metadata, n.read_at, n.created_at
+                n.priority, n.status, n.read_at, n.created_at
            FROM notifications n ${where}
           ORDER BY n.created_at DESC LIMIT ? OFFSET ?`,
         [...params, parsedLimit, offset]

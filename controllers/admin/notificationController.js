@@ -15,7 +15,16 @@ const createNotification = async (req, res) => {
         } catch (deliveryError) {
             console.error(`Notification delivery failed (${channel}):`, deliveryError.message);
         }
-        sendResponse(res, 201, true, "Notification created successfully", result);
+        sendResponse(res, 201, true, "Notification created successfully", notifyService.sanitizeNotification(result));
+    } catch (error) {
+        sendResponse(res, 400, false, error.message);
+    }
+};
+
+const updateNotification = async (req, res) => {
+    try {
+        const result = await notifyService.updateNotification(req.params.id, req.body || {});
+        sendResponse(res, 200, true, "Notification updated successfully", result);
     } catch (error) {
         sendResponse(res, 400, false, error.message);
     }
@@ -61,6 +70,7 @@ const getState = async (req, res) => {
 
 module.exports = {
     createNotification,
+    updateNotification,
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,

@@ -39,6 +39,28 @@ const create = async (notification) => {
     return result;
 };
 
+const update = async (notificationId, values) => {
+    const allowedFields = ["event_type", "title", "body", "channel", "priority", "status", "metadata"];
+    const fields = allowedFields.filter((field) => values[field] !== undefined);
+
+    if (!fields.length) {
+        throw new Error("At least one notification field is required");
+    }
+
+    const assignments = fields.map((field) => `${field} = ?`).join(", ");
+    const params = fields.map((field) =>
+        field === "metadata" ? JSON.stringify(values[field] || {}) : values[field]
+    );
+
+    const [result] = await pool.query(
+        `UPDATE notifications SET ${assignments}, updated_at = NOW()
+          WHERE notification_id = ? AND deleted_at IS NULL`,
+        [...params, notificationId]
+    );
+
+    return result.affectedRows > 0;
+};
+
 const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_type, search } = {}) => {
     const parsedLimit = Number(limit);
     const offset = (Number(page) - 1) * parsedLimit;
@@ -215,6 +237,7 @@ const getLogStats = async () => {
 
 module.exports = {
     create,
+    update,
     findNotifyById,
     getAll,
     getStats,
