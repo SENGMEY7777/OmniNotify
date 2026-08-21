@@ -8,7 +8,7 @@ const { sendVerificationEmail } = require("../../utils/mailService");
 const notificationModel = require("../../models/admin/notificationModel");
 const templateModel = require("../../models/admin/templateModel");
 const { emitNotification } = require("../../configs/socked");
-const { deliverNotification } = require("../notificationDeliveryService");
+const { enqueueNotification } = require("../notificationQueueService");
 
 const getDeviceName = (userAgent = "") => {
     const browser = userAgent.includes("Edg/") ? "Edge"
@@ -81,8 +81,9 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
             emitNotification(global.appIo, user.user_id, notification);
         }
 
-        await deliverNotification(notification);
-        console.log(`Login alert sent: ${channel} -> ${user.email}`);
+        await enqueueNotification(notification);
+        await notificationModel.updateStatus(notification.notification_id, "QUEUED");
+        console.log(`Login alert queued: ${channel} -> ${user.email}`);
         return notification;
     } catch (error) {
         console.error("Login alert delivery failed:", error.message);
