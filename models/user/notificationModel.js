@@ -1,4 +1,5 @@
 const pool = require("../../configs/db");
+const { v4: uuidv4 } = require("uuid");
 
 const getForUser = async (userId, { page = 1, limit = 20, unread } = {}) => {
     const parsedLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
@@ -53,25 +54,54 @@ const getLatestUnreadLogin = async (userId) => {
 
 const getPreferences = async (userId) => {
     const [rows] = await pool.query(
-        "SELECT * FROM user_preferences WHERE user_id = ? LIMIT 1", [userId]
+        `SELECT preference_id, user_id, event_type, enable_in_app, enable_email,
+                enable_sms, enable_push, updated_at
+           FROM user_notification_preferences
+          WHERE user_id = ?
+          ORDER BY event_type`, [userId]
     );
-    return rows[0] || null;
+    return rows;
 };
 
 const updatePreferences = async (userId, values) => {
-    const allowed = ["email_enabled", "push_enabled", "sms_enabled"];
-    const updates = allowed.filter((key) => values[key] !== undefined);
-    if (!updates.length) return getPreferences(userId);
-
-    const assignments = updates.map((key) => `${key} = ?`).join(", ");
-    await pool.query(
-        `INSERT INTO user_preferences (user_id, ${updates.join(", ")})
-         VALUES (?, ${updates.map(() => "?").join(", ")})
-         ON DUPLICATE KEY UPDATE ${assignments}`,
-        [userId, ...updates.map((key) => Boolean(values[key])),
-            ...updates.map((key) => Boolean(values[key]))]
+    const eventType = values.event_type || "SYSTEM_ALERT";
+    const [existingRows] = await pool.query(
+        `SELECT enable_in_app, enable_email, enable_sms, enable_push
+           FROM user_notification_preferences
+          WHERE user_id = ? AND event_type = ?
+          LIMIT 1`,
+        [userId, eventType]
     );
-    return getPreferences(userId);
+    const existing = existingRows[0] || {};
+    const preference = {
+        enable_in_app: values.enable_in_app ?? values.in_app_enabled ?? existing.enable_in_app ?? 1,
+        enable_email: values.enable_email ?? values.email_enabled ?? existing.enable_email ?? 1,
+        enable_sms: values.enable_sms ?? values.sms_enabled ?? existing.enable_sms ?? 0,
+        enable_push: values.enable_push ?? values.push_enabled ?? existing.enable_push ?? 0,
+    };
+
+    await pool.query(
+        `INSERT INTO user_notification_preferences
+            (preference_id, user_id, event_type, enable_in_app, enable_email, enable_sms, enable_push)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+            enable_in_app = VALUES(enable_in_app),
+            enable_email = VALUES(enable_email),
+            enable_sms = VALUES(enable_sms),
+            enable_push = VALUES(enable_push)`,
+        [uuidv4(), userId, eventType, preference.enable_in_app, preference.enable_email,
+            preference.enable_sms, preference.enable_push]
+    );
+
+    const [rows] = await pool.query(
+        `SELECT preference_id, user_id, event_type, enable_in_app, enable_email,
+                enable_sms, enable_push, updated_at
+           FROM user_notification_preferences
+          WHERE user_id = ? AND event_type = ?
+          LIMIT 1`,
+        [userId, eventType]
+    );
+    return rows[0] || null;
 };
 
 module.exports = { getForUser, markRead, deleteForUser, getLatestUnreadLogin, getPreferences, updatePreferences };
