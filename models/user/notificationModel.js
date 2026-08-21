@@ -36,6 +36,21 @@ const deleteForUser = async (notificationId, userId) => {
     return result.affectedRows > 0;
 };
 
+const getLatestUnreadLogin = async (userId) => {
+    const [rows] = await pool.query(
+        `SELECT notification_id, template_id, user_id, event_type, title, body,
+                channel, priority, status, metadata, read_at, created_at
+           FROM notifications
+          WHERE user_id = ? AND event_type = 'USER_LOGIN'
+            AND channel IN ('PUSH', 'ALL')
+            AND read_at IS NULL AND deleted_at IS NULL
+          ORDER BY created_at DESC
+          LIMIT 1`,
+        [userId]
+    );
+    return rows[0] || null;
+};
+
 const getPreferences = async (userId) => {
     const [rows] = await pool.query(
         "SELECT * FROM user_preferences WHERE user_id = ? LIMIT 1", [userId]
@@ -59,4 +74,4 @@ const updatePreferences = async (userId, values) => {
     return getPreferences(userId);
 };
 
-module.exports = { getForUser, markRead, deleteForUser, getPreferences, updatePreferences };
+module.exports = { getForUser, markRead, deleteForUser, getLatestUnreadLogin, getPreferences, updatePreferences };
