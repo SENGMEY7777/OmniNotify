@@ -21,6 +21,7 @@ const templateRoutes = require('./routes/admin/templateRoute');
 const notificationRoutes = require('./routes/admin/notificationRoute');
 const userRoutes = require('./routes/user/authRoutes');
 const userNotificationRoutes = require('./routes/user/notificationRoutes');
+const telegramRoutes = require('./routes/user/telegramRoutes');
 
 
 app.use('/api/auth/admin', authRoutes);
@@ -32,11 +33,14 @@ app.use('/api/auth/user', userRoutes);
 app.use('/api/auth/users', userRoutes);
 app.use('/api/auth/user', userNotificationRoutes);
 app.use('/api/auth/users', userNotificationRoutes);
+app.use('/api/auth/user/telegram', telegramRoutes);
+app.use('/api/auth/users/telegram', telegramRoutes);
 
 
 const io = setupSocked(httpServer);
 
 app.set('io', io);
+global.appIo = io;
 
 const startServer = async () => {
   const telegramBot = await bootTelegramBot();
