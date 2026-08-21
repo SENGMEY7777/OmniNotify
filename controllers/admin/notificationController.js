@@ -1,5 +1,25 @@
 const notifyService = require("../../services/admin/notificationService");
 const sendResponse = require("../../utils/responeHelper");
+const { emitNotification } = require("../../configs/socked");
+const { deliverNotification } = require("../../services/notificationDeliveryService");
+
+const createNotification = async (req, res) => {
+    try {
+        const result = await notifyService.createNotification(req.body || {});
+        const channel = String(result.channel || "IN_APP").toUpperCase();
+        if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
+            emitNotification(req.app.get("io"), result.user_id, result);
+        }
+        try {
+            await deliverNotification(result);
+        } catch (deliveryError) {
+            console.error(`Notification delivery failed (${channel}):`, deliveryError.message);
+        }
+        sendResponse(res, 201, true, "Notification created successfully", result);
+    } catch (error) {
+        sendResponse(res, 400, false, error.message);
+    }
+};
 
 const getAllNotification = async (req, res) => {
     try {
@@ -40,6 +60,7 @@ const getState = async (req, res) => {
 }
 
 module.exports = {
+    createNotification,
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,
