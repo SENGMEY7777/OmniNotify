@@ -22,6 +22,7 @@ const notificationRoutes = require('./routes/admin/notificationRoute');
 const userRoutes = require('./routes/user/authRoutes');
 const userNotificationRoutes = require('./routes/user/notificationRoutes');
 const telegramRoutes = require('./routes/user/telegramRoutes');
+const bankingEventRoutes = require('./routes/banking/eventRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
@@ -35,6 +36,7 @@ app.use('/api/auth/user', userNotificationRoutes);
 app.use('/api/auth/users', userNotificationRoutes);
 app.use('/api/auth/user/telegram', telegramRoutes);
 app.use('/api/auth/users/telegram', telegramRoutes);
+app.use('/api/banking', bankingEventRoutes);
 
 
 const io = setupSocked(httpServer);
