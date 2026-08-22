@@ -34,12 +34,85 @@ const sendVerificationEmail = async (to, token, fullName) => {
 };
 
 const sendNotificationEmail = async (to, title, message, metadata = {}) => {
+  const escapeHtml = (value) => String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message).replace(/\r?\n/g, "<br>");
+  const isTransaction = metadata && metadata.amount !== undefined;
+
+  if (isTransaction) {
+    const amount = Number(metadata.amount);
+    const currency = escapeHtml(metadata.currency || "USD");
+    const amountColor = amount < 0 ? "#111111" : "#18794e";
+    const amountText = `${amount < 0 ? "-" : ""}${Math.abs(amount).toFixed(2)}`;
+    const amountLabel = amount < 0 ? "Amount debited" : "Amount credited";
+    const directionColor = amount < 0 ? "#f8d2d2" : "#d5f2df";
+    const directionIcon = amount < 0 ? "↗" : "↙";
+    const account = escapeHtml(metadata.account_number || "Unknown account");
+    const balance = metadata.remaining_balance === undefined
+      ? "-"
+      : `${Number(metadata.remaining_balance).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+    const refId = escapeHtml(metadata.ref_id || "-");
+    const transactionTime = escapeHtml(metadata.transaction_time || "-");
+
+    await transporter.sendMail({
+      from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
+      to,
+      subject: title,
+      text: message,
+      html: `
+        <div style="font-family: Arial, sans-serif; width: 100%; max-width: 680px; box-sizing: border-box; margin: 0 auto; padding: 42px; color: #555; background: #fff; border: 1px solid #dedede; border-radius: 28px;">
+          <div style="display: flex; align-items: center; padding-bottom: 34px; border-bottom: 1px solid #e5e5e5;">
+            <div style="width: 72px; height: 72px; line-height: 72px; text-align: center; background: #cfe3fb; border-radius: 18px; color: #14549a; font-size: 34px;">♜</div>
+            <div style="padding-left: 22px;">
+              <div style="font-size: 30px; line-height: 1.1; color: #111; font-weight: 500;">OmniNotify</div>
+              <div style="font-size: 22px; line-height: 1.25; color: #888;">Transaction alert</div>
+            </div>
+          </div>
+
+          <div style="text-align: center; padding: 48px 0 44px;">
+            <div style="width: 88px; height: 88px; line-height: 88px; margin: 0 auto 28px; background: ${directionColor}; border-radius: 50%; color: #963333; font-size: 44px;">${directionIcon}</div>
+            <div style="font-size: 25px; margin-bottom: 18px;">${amountLabel}</div>
+            <div style="font-size: 56px; line-height: 1; color: ${amountColor}; font-weight: 700;">${amountText} <span style="font-size: 30px; font-weight: 400;">${currency}</span></div>
+          </div>
+
+          <div style="padding: 20px 28px; background: #fcfcfc; border-radius: 22px; font-size: 22px;">
+            <div style="display: flex; justify-content: space-between; padding: 0 0 20px; border-bottom: 1px solid #e1e1e1;"><span>Account</span><strong style="color: #111;">${account}</strong></div>
+            <div style="display: flex; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid #e1e1e1;"><span>Balance</span><strong style="color: #111;">${balance}</strong></div>
+            <div style="display: flex; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid #e1e1e1;"><span>Ref ID</span><strong style="color: #111;">${refId}</strong></div>
+            <div style="display: flex; justify-content: space-between; padding: 20px 0 0;"><span>Time</span><strong style="color: #111;">${transactionTime}</strong></div>
+          </div>
+
+          <div style="margin-top: 34px; padding: 22px 28px; background: #ffe0a3; border-radius: 18px; color: #754500; font-size: 20px; line-height: 1.45;">
+            ⚠ &nbsp; Didn’t recognize this transaction? Lock your card or contact support right away.
+          </div>
+        </div>`
+    });
+    return;
+  }
+
   await transporter.sendMail({
     from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
     to,
     subject: title,
     text: message,
-    html: `<h2>${title}</h2><p>${message}</p><pre>${JSON.stringify(metadata, null, 2)}</pre>`
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1f2937;">
+        <div style="background: #1d4ed8; color: #fff; padding: 18px 24px; border-radius: 8px 8px 0 0;">
+          <h2 style="margin: 0; font-size: 22px;">${safeTitle}</h2>
+        </div>
+        <div style="border: 1px solid #e5e7eb; border-top: 0; padding: 24px; line-height: 1.7;">
+          <p style="margin: 0; white-space: normal;">${safeMessage}</p>
+        </div>
+        <p style="font-size: 12px; color: #6b7280; text-align: center; margin-top: 16px;">
+          This is an automated notification from OmniNotify.
+        </p>
+      </div>`
   });
 };
 
