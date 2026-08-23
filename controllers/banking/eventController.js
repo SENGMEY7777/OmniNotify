@@ -10,6 +10,11 @@ const createTransaction = async (req, res) => {
     }
 }
 
+// const getOptTemplate = async (req, res) => {
+
+// }
+
 module.exports = {
-    createTransaction
+    createTransaction,
+    // getOptTemplate
 }
