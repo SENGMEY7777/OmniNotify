@@ -1,20 +1,39 @@
 const transporter = require('../configs/mailler');
+// The From address must match the Gmail account used by the SMTP transporter.
+const senderAddress = process.env.EMAIL;
+
+const escapeHtml = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#039;');
 
 // send verification link mail
 const sendVerificationEmail = async (to, token, fullName) => {
-  const verifyUrl = `http://localhost:3000/api/auth/users/verify-email?token=${encodeURIComponent(token)}`;
-
+  const verificationLink = `http://localhost:3000/api/auth/users/verify-email?token=${token}`;
+  const verifyUrl = verificationLink;
+  const safeName = escapeHtml(fullName || 'there');
+ 
   await transporter.sendMail({
-    from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
+    from: `OmniNotify <${senderAddress}>`,
     to,
     subject: 'ផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email របស់អ្នក - OmniNotify',
+    text: [
+      `សួស្តី ${fullName || 'there'},`,
+      '',
+      'សូមបើកតំណភ្ជាប់ខាងក្រោម ដើម្បីផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email របស់អ្នក:',
+      verifyUrl,
+      '',
+      'តំណភ្ជាប់នេះនឹងផុតសុពលភាពក្នុងរយៈពេល ៥ ម៉ោង។',
+    ].join('\n'),
     html: `
       <div style="font-family: 'Khmer OS Siemreap', Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
         <div style="background: #4F46E5; padding: 20px; text-align: center;">
           <h1 style="color: #fff; margin: 0;">សូមស្វាគមន៍មកកាន់ OmniNotify!</h1>
         </div>
         <div style="padding: 30px;">
-          <p>សួស្តី <strong>${fullName}</strong>,</p>
+          <p>សួស្តី <strong>${safeName}</strong>,</p>
           <p>អរគុណសម្រាប់ការចុះឈ្មោះ! សូមចុចប៊ូតុងខាងក្រោមដើម្បីផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email របស់អ្នក និងចាប់ផ្តើមប្រើប្រាស់គណនី។</p>
           <div style="text-align: center; margin: 30px 0;">
             <a href="${verifyUrl}" style="background: #4F46E5; color: #fff; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
@@ -61,7 +80,7 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
     const transactionTime = escapeHtml(metadata.transaction_time || "-");
 
     await transporter.sendMail({
-      from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
+      from: `OmniNotify <${senderAddress}>`,
       to,
       subject: title,
       text: message,
@@ -97,7 +116,7 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
   }
 
   await transporter.sendMail({
-    from: `OmniNotify <${process.env.EMAIL_FROM || process.env.EMAIL}>`,
+    from: `OmniNotify <${senderAddress}>`,
     to,
     subject: title,
     text: message,
@@ -118,7 +137,7 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
 
 const sendLoginAlertEmail = async (email, fullName, ipAddress) => {
     const mailOptions = {
-        from: '"OmniNotify Security" <security@omninotify.com>',
+        from: `"OmniNotify Security" <${senderAddress}>`,
         to: email,
         subject: 'ដំណឹងសុវត្ថិភាព៖ មានការចូលប្រើប្រាស់គណនីរបស់អ្នក',
         html: `
