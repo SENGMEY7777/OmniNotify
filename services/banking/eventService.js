@@ -108,6 +108,11 @@ const processTransactionEvent = async (data) => {
     return { ...notification, status: "QUEUED" };
 };
 
+// const getOptTemplate = async () => {
+
+// }
+
 module.exports = {
-    processTransactionEvent
+    processTransactionEvent,
+    // getOptTemplate
 }
