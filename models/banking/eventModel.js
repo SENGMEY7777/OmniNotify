@@ -1,5 +1,4 @@
 const pool = require("../../configs/db");
-const crypto = require("crypto");
 
 
 const findNotifyById = async (id) => {
@@ -31,8 +30,8 @@ const createEventNotification = async (notification) => {
     await pool.query(
         `INSERT INTO notifications
             (notification_id, template_id, user_id, event_type, title, body,
-             channel, priority, status, metadata, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+             channel, priority, status, metadata, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
         [
             notification.notification_id,
             notification.template_id,
@@ -48,10 +47,42 @@ const createEventNotification = async (notification) => {
     );
 
     return findNotifyById(notification.notification_id);
+};
 
-}
+// const getOptTemplate = async (templateCode = "OPT") => {
+//     const [rows] = await pool.query("SELECT * FROM notification_templates WHERE template_code = ? OR event_type = ? LIMIT 1 ", [templateCode, templateCode]);
 
+//     return rows[0];
+// }
+
+// const checkUserPreference = async (user_id, channel) => {
+//     const [rows] = await pool.query("SELECT * FROM notification_preferences WHERE user_id = ? AND channel = ? LIMIT 1", [user_id, channel]);
+// }
+
+// const createOtpNotification = async ({
+//     templateCode,user_id,title,body,channel = "TELEGRAM", otp_code, exprires_in_minutes = 5
+// }) => {
+//     const notificationId = crypto.randomUUID();
+//     const metadata = JSON.stringify({
+//         otp_code,
+//         exprires_in_minutes,
+//         purpose: "AUTHENTICATION"
+//     });
+
+//     const [rows] = await pool.query(`INSERT INTO notifications (notification_id,
+//       template_id,
+//       user_id,
+//       event_type,
+//       title,
+//       body,
+//       channel,
+//       priority,
+//       status,
+//       metadata,
+//       created_at,
+//       updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),NOW())`, )
+// }
 module.exports = {
     findNotifyById,
-    createEventNotification
+    createEventNotification,
 }
