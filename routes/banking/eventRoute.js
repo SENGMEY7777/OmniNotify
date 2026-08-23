@@ -4,5 +4,6 @@ const { auhthenticateService } = require("../../middlewares/serviceAuthMiddlewar
 const eventController = require("../../controllers/banking/eventController");
 
 router.post("/transaction", auhthenticateService, eventController.createTransaction);
+// router.post("/otp", isLogin, auhthenticateService.getOptTemplate)
 
 module.exports = router;
