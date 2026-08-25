@@ -1,4 +1,5 @@
 const pool = require("../../configs/db");
+const { v4: uuidv4 } = require("uuid");
 
 
 const findNotifyById = async (id) => {
@@ -49,40 +50,101 @@ const createEventNotification = async (notification) => {
     return findNotifyById(notification.notification_id);
 };
 
-// const getOptTemplate = async (templateCode = "OPT") => {
-//     const [rows] = await pool.query("SELECT * FROM notification_templates WHERE template_code = ? OR event_type = ? LIMIT 1 ", [templateCode, templateCode]);
+const getOptTemplate = async (templateCode = "OPT") => {
+    const [rows] = await pool.query(
+        "SELECT * FROM notification_templates WHERE event_type = ? LIMIT 1",
+        [templateCode]
+    );
 
-//     return rows[0];
-// }
+    return rows[0];
+}
 
-// const checkUserPreference = async (user_id, channel) => {
-//     const [rows] = await pool.query("SELECT * FROM notification_preferences WHERE user_id = ? AND channel = ? LIMIT 1", [user_id, channel]);
-// }
+const checkUserReference = async (
+  user_id,
+  channel
+) => {
+  const preferenceColumn = {
+    TELEGRAM: "enable_push",
+    PUSH: "enable_push",
+    EMAIL: "enable_email",
+    SMS: "enable_sms",
+    IN_APP: "enable_in_app",
+  }[String(channel).toUpperCase()];
 
-// const createOtpNotification = async ({
-//     templateCode,user_id,title,body,channel = "TELEGRAM", otp_code, exprires_in_minutes = 5
-// }) => {
-//     const notificationId = crypto.randomUUID();
-//     const metadata = JSON.stringify({
-//         otp_code,
-//         exprires_in_minutes,
-//         purpose: "AUTHENTICATION"
-//     });
+  if (!preferenceColumn) {
+    throw new Error(`Unsupported notification channel: ${channel}`);
+  }
 
-//     const [rows] = await pool.query(`INSERT INTO notifications (notification_id,
-//       template_id,
-//       user_id,
-//       event_type,
-//       title,
-//       body,
-//       channel,
-//       priority,
-//       status,
-//       metadata,
-//       created_at,
-//       updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),NOW())`, )
-// }
+  const [preferences] = await pool.query(
+    `
+      SELECT *
+      FROM user_notification_preferences
+      WHERE user_id = ?
+        AND ${preferenceColumn} = 1
+      LIMIT 1
+    `,
+    [user_id]
+  );
+
+  return preferences[0] || null;
+};
+
+const createOptNotification = async ({
+    template_id,
+    user_id,
+    title,
+    body,
+    channel = 'TELEGRAM',
+    otp_code,
+    expires_in_minutes = 5,
+    metadata = {}
+}) => {
+    const notification_id = uuidv4();
+    const notificationMetadata = {
+        ...metadata,
+        otp_code,
+        expires_in_minutes
+    };
+
+    await pool.query(
+    `
+      INSERT INTO notifications (
+        notification_id,
+        template_id,
+        user_id,
+        event_type,
+        title,
+        body,
+        channel,
+        status,
+        metadata,
+        created_at,
+        updated_at
+      )
+      VALUES (?, ?, ?, 'OTP_VERIFICATION', ?, ?, ?, 'PENDING', ?, NOW(), NOW())
+    `,
+    [notification_id, template_id, user_id, title, body, channel, JSON.stringify(notificationMetadata)]
+    );
+
+    return { notification_id };
+}
+
+const logNotificationDelivery = async () => {
+    const arr = [logId, notificationId, channel, status, response_payload, response_payload];
+    const logId = uuidv4();
+    const [rows] = await pool.query(
+        `INSERT INTO notification_logs (log_id, notification_id, channel, status, response_payload, response_payload) VALUES (?, ?, ?, ?, ?, ?)`, arr
+    )
+
+    return rows[0];
+};
+
+
 module.exports = {
     findNotifyById,
     createEventNotification,
+    getOptTemplate,
+    checkUserReference,
+    createOptNotification,
+    logNotificationDelivery,
 }
