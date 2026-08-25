@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require("uuid");
 const { enqueueNotification } = require("../notificationQueueService");
 const notificationModel = require("../../models/admin/notificationModel");
 const templateModel = require("../../models/admin/templateModel");
+const authModel = require("../../models/user/authModel");
 
 const processTransactionEvent = async (data) => {
     const {
@@ -51,7 +52,6 @@ const processTransactionEvent = async (data) => {
         ? `****${String(account_number).slice(-4)}`
         : "Unknown account";
     const amountSign = numericAmount < 0 ? "-" : "";
-    const amountIcon = numericAmount < 0 ? "🔴" : "🟢";
     const referenceId = ref_id || `TXN-${Date.now()}`;
     const now = new Date();
     const transactionDate = now.toLocaleDateString("en-GB", {
@@ -69,13 +69,13 @@ const processTransactionEvent = async (data) => {
     const transactionTime = `${transactionDate}, ${transactionClock}`;
     const transactionTitle = title || "🔔 Transaction Alert";
     const transactionBody = body || [
-        `💵 Amount: ${amountIcon} ${amountSign}${Math.abs(numericAmount).toFixed(2)} ${normalizedCurrency}`,
-        `💳 Account: ${maskedAccount}`,
+        `Amount: ${amountSign}${Math.abs(numericAmount).toFixed(2)} ${normalizedCurrency}`,
+        `Account: ${maskedAccount}`,
         ...(numericBalance !== undefined
-            ? [`💰 Remaining Balance: ${numericBalance.toFixed(2)} ${normalizedCurrency}`]
+            ? [`Remaining Balance: ${numericBalance.toFixed(2)} ${normalizedCurrency}`]
             : []),
-        `🧾 Ref ID: ${referenceId}`,
-        `⏰ Time: ${transactionTime}`,
+        `Ref ID: ${referenceId}`,
+        `Time: ${transactionTime}`,
         "",
         "If you did not authorize this transaction, please lock your card or contact support immediately.",
     ].join("\n");
@@ -108,11 +108,92 @@ const processTransactionEvent = async (data) => {
     return { ...notification, status: "QUEUED" };
 };
 
-// const getOptTemplate = async () => {
+const getOptTemplate = async ({
+    user_id,
+    otp_code,
+    expires_in_minutes = 5,
+    channel = 'TELEGRAM',
+    metadata = {}
+}) => {
+    if (!user_id || !otp_code || !channel) {
+        throw new Error("user_id, otp_code and channel are required");
+    }
 
-// }
+    const isAllowed = await eventModel.checkUserReference(user_id, channel);
+    if(!isAllowed) {
+        throw new Error(`User has not enabled OTP notifications for channel: ${channel}`);
+    }
+
+    const user = await authModel.findUserById(user_id);
+    if (!user) {
+        throw new Error(`User '${user_id}' not found`);
+    }
+    const telegramChatId = metadata.telegram_chat_id || user.telegram_chat_id;
+    if (channel.toUpperCase() === 'TELEGRAM' && !telegramChatId) {
+        throw new Error('User has not linked a Telegram chat');
+    }
+
+    const template = await eventModel.getOptTemplate('OTP_VERIFICATION');
+    if (!template) {
+        throw new Error("OTP_VERIFICATION template not found");
+    }
+    let title = 'Your verification otp code';
+    let body = `Your verification otp code is: ${otp_code}, expires in ${expires_in_minutes} minutes`;
+    if (template) {
+        title = template.title_template;
+        if (template.body_template) {
+            body = template.body_template
+            .replace(/{{otp_code}}/g, otp_code)
+            .replace(/{{expires_in_minutes}}/g, expires_in_minutes);
+        }
+    }
+
+    title = 'Your verification OTP code';
+    const securityWarning = 'Do not share this code with anyone, including bank staff.';
+    if (!body.includes(securityWarning)) {
+        body = `${body}\n\n${securityWarning}`;
+    }
+    const notification = await eventModel.createOptNotification({
+        template_id: template.template_id,
+        user_id,
+        title,
+        body,
+        channel,
+        otp_code,
+        expires_in_minutes,
+        metadata: channel.toUpperCase() === 'TELEGRAM'
+            ? { telegram_chat_id: telegramChatId }
+            : {}
+    });
+
+    const queuedNotification = {
+        notification_id: notification.notification_id,
+        template_id: template.template_id,
+        user_id,
+        event_type: 'OTP_VERIFICATION',
+        title,
+        body,
+        channel: channel.toUpperCase(),
+        metadata: channel.toUpperCase() === 'TELEGRAM'
+            ? { telegram_chat_id: telegramChatId, otp_code, expires_in_minutes }
+            : { otp_code, expires_in_minutes }
+    };
+
+    await enqueueNotification(queuedNotification);
+    await notificationModel.updateStatus(notification.notification_id, 'QUEUED');
+
+    return {
+        event_id: notification.notification_id,
+        event_type: 'OTP_VERIFICATION',
+        channel,
+        status: 'ACCEPTED',
+        title: 'Your verification OTP code',
+        body: `Your verification OTP code is: ${otp_code}. It expires in ${expires_in_minutes} minutes.\n\nDo not share this code with anyone, including bank staff.`
+    }
+}
+
 
 module.exports = {
     processTransactionEvent,
-    // getOptTemplate
+    getOptTemplate,
 }
