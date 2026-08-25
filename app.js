@@ -23,6 +23,7 @@ const userRoutes = require('./routes/user/authRoutes');
 const userNotificationRoutes = require('./routes/user/notificationRoutes');
 const telegramRoutes = require('./routes/user/telegramRoutes');
 const bankingEventRoutes = require('./routes/banking/eventRoute');
+const loginEventRoutes = require('./routes/events/loginEventRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
@@ -37,6 +38,8 @@ app.use('/api/auth/users', userNotificationRoutes);
 app.use('/api/auth/user/telegram', telegramRoutes);
 app.use('/api/auth/users/telegram', telegramRoutes);
 app.use('/api/banking', bankingEventRoutes);
+app.use('/api/events', loginEventRoutes);
+app.use('/api/banking/audit', bankingEventRoutes);
 
 
 const io = setupSocked(httpServer);
@@ -45,7 +48,12 @@ app.set('io', io);
 global.appIo = io;
 
 const startServer = async () => {
-  const telegramBot = await bootTelegramBot();
+  let telegramBot = null;
+  try {
+    telegramBot = await bootTelegramBot();
+  } catch (error) {
+    console.warn(`Telegram bot disabled: ${error.message}`);
+  }
   app.set('telegramBot', telegramBot);
 
   httpServer.listen(port, () => {
