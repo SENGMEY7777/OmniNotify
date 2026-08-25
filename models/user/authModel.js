@@ -19,7 +19,7 @@ const findUserByPwd = async (password_hash) => {
 }
 const findUserById = async (user_id) => {
     const [result] = await pool.query(
-        "SELECT user_id, full_name, email, phone_number, avatar_url, role, status, is_verified, is_active, created_at, updated_at FROM users WHERE user_id = ? LIMIT 1",
+        "SELECT user_id, full_name, email, phone_number, telegram_chat_id, avatar_url, role, status, is_verified, is_active, created_at, updated_at FROM users WHERE user_id = ? LIMIT 1",
         [user_id]
     );
 
