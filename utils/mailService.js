@@ -28,25 +28,22 @@ const sendVerificationEmail = async (to, token, fullName) => {
       'តំណភ្ជាប់នេះនឹងផុតសុពលភាពក្នុងរយៈពេល ៥ ម៉ោង។',
     ].join('\n'),
     html: `
-      <div style="font-family: 'Khmer OS Siemreap', Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
-        <div style="background: #4F46E5; padding: 20px; text-align: center;">
-          <h1 style="color: #fff; margin: 0;">សូមស្វាគមន៍មកកាន់ OmniNotify!</h1>
-        </div>
-        <div style="padding: 30px;">
-          <p>សួស្តី <strong>${safeName}</strong>,</p>
-          <p>អរគុណសម្រាប់ការចុះឈ្មោះ! សូមចុចប៊ូតុងខាងក្រោមដើម្បីផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email របស់អ្នក និងចាប់ផ្តើមប្រើប្រាស់គណនី។</p>
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="${verifyUrl}" style="background: #4F46E5; color: #fff; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">
-              ផ្ទៀងផ្ទាត់អាសយដ្ឋាន Email
-            </a>
+      <div style="margin:0; padding:32px 12px; background:#f4f5f7; font-family:Arial,Helvetica,sans-serif; color:#202124;">
+        <div style="max-width:640px; margin:0 auto; background:#fff; border:1px solid #e1e3e6;">
+          <div style="padding:28px 36px; border-bottom:1px solid #e5e7eb;">
+            <div style="font-size:30px; font-weight:700; letter-spacing:-1px; color:#e82127;">● OmniNotify</div>
           </div>
-          <p>តំណភ្ជាប់នេះនឹង <strong>ផុតសុពលភាពក្នុងរយៈពេល ៥ ម៉ោង</strong>។ ប្រសិនបើអ្នកមិនបានបង្កើតគណនីនេះទេ សូមព្រងើយកន្តើយចំពោះសារនេះ។</p>
-          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 20px 0;">
-          <p style="font-size: 12px; color: #999; text-align: center;">
-            &copy; ${new Date().getFullYear()} OmniNotify។ រក្សាសិទ្ធិគ្រប់យ៉ាង។<br>
-            ប្រសិនបើប៊ូតុងមិនដំណើរការ សូមចម្លងតំណភ្ជាប់ខាងក្រោមដាក់ក្នុង Browser៖<br>
-            <a href="${verifyUrl}" style="color: #4F46E5; font-size: 11px;">${verifyUrl}</a>
-          </p>
+          <div style="padding:42px 48px 36px;">
+            <h1 style="margin:0 0 24px; font-size:28px; line-height:1.25; color:#111827;">Verify your email address</h1>
+            <p style="margin:0 0 18px; font-size:16px; line-height:1.6; color:#4b5563;">Hello <strong>${safeName}</strong>,</p>
+            <p style="margin:0 0 28px; font-size:16px; line-height:1.6; color:#4b5563;">Please verify your email address to activate your OmniNotify account.</p>
+            <div style="text-align:center; margin:32px 0;">
+              <a href="${verifyUrl}" style="display:inline-block; background:#e82127; color:#fff; padding:15px 30px; text-decoration:none; font-size:16px; font-weight:700; border-radius:4px;">Verify email address</a>
+            </div>
+            <p style="margin:0; font-size:14px; line-height:1.6; color:#6b7280;">This verification link expires in <strong>5 hours</strong>.</p>
+            <p style="margin:24px 0 0; padding-top:24px; border-top:1px solid #e5e7eb; font-size:14px; line-height:1.6; color:#6b7280;">If you did not create this account, you can safely ignore this email.</p>
+          </div>
+          <div style="padding:22px 36px; background:#f8f9fa; text-align:center; font-size:12px; line-height:1.5; color:#8a9099;">This is an automated message from OmniNotify.<br>&copy; ${new Date().getFullYear()} OmniNotify</div>
         </div>
       </div>`
   });
@@ -63,6 +60,40 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
   const safeTitle = escapeHtml(title);
   const safeMessage = escapeHtml(message).replace(/\r?\n/g, "<br>");
   const isTransaction = metadata && metadata.amount !== undefined;
+  const isOtp = metadata && metadata.otp_code !== undefined;
+
+  if (isOtp) {
+    const otp = escapeHtml(metadata.otp_code);
+    const expires = escapeHtml(metadata.expires_in_minutes || 5);
+    const otpMessage = `Your verification OTP code is: ${otp}. It expires in ${expires} minutes.`;
+
+    await transporter.sendMail({
+      from: `OmniNotify <${senderAddress}>`,
+      to,
+      subject: 'Your verification OTP code',
+      text: `Your verification OTP code\n\n${otpMessage}\n\nDo not share this code with anyone, including bank staff.`,
+      html: `
+        <div style="margin:0; padding:32px 12px; background:#f4f5f7; font-family:Arial,Helvetica,sans-serif; color:#202124;">
+          <div style="max-width:640px; margin:0 auto; background:#fff; border:1px solid #e1e3e6;">
+            <div style="padding:28px 36px; border-bottom:1px solid #e5e7eb;">
+              <div style="font-size:30px; font-weight:700; letter-spacing:-1px; color:#e82127;">● OmniNotify</div>
+            </div>
+            <div style="padding:42px 48px 36px;">
+              <h1 style="margin:0 0 24px; font-size:28px; line-height:1.25; color:#111827;">Your verification OTP code</h1>
+              <p style="margin:0 0 28px; font-size:16px; line-height:1.6; color:#4b5563;">${otpMessage}</p>
+              <div style="margin:0 0 28px; padding:24px; text-align:center; background:#f8f9fa; border:1px solid #d9dde3;">
+                <div style="margin-bottom:10px; font-size:12px; font-weight:700; letter-spacing:2px; color:#6b7280;">VERIFICATION CODE</div>
+                <div style="font-size:40px; line-height:1.2; font-weight:700; letter-spacing:8px; color:#111827;">${otp}</div>
+              </div>
+              <p style="margin:0; font-size:14px; line-height:1.6; color:#6b7280;">This code expires in <strong>${expires} minutes</strong>.</p>
+              <p style="margin:24px 0 0; padding-top:24px; border-top:1px solid #e5e7eb; font-size:14px; line-height:1.6; color:#6b7280;">Do not share this code with anyone, including bank staff.</p>
+            </div>
+            <div style="padding:22px 36px; background:#f8f9fa; text-align:center; font-size:12px; line-height:1.5; color:#8a9099;">This is an automated message from OmniNotify.<br>&copy; ${new Date().getFullYear()} OmniNotify</div>
+          </div>
+        </div>`
+    });
+    return;
+  }
 
   if (isTransaction) {
     const amount = Number(metadata.amount);
@@ -85,30 +116,25 @@ const sendNotificationEmail = async (to, title, message, metadata = {}) => {
       subject: title,
       text: message,
       html: `
-        <div style="font-family: Arial, sans-serif; width: 100%; max-width: 680px; box-sizing: border-box; margin: 0 auto; padding: 42px; color: #555; background: #fff; border: 1px solid #dedede; border-radius: 28px;">
-          <div style="display: flex; align-items: center; padding-bottom: 34px; border-bottom: 1px solid #e5e5e5;">
-            <div style="width: 72px; height: 72px; line-height: 72px; text-align: center; background: #cfe3fb; border-radius: 18px; color: #14549a; font-size: 34px;">♜</div>
-            <div style="padding-left: 22px;">
-              <div style="font-size: 30px; line-height: 1.1; color: #111; font-weight: 500;">OmniNotify</div>
-              <div style="font-size: 22px; line-height: 1.25; color: #888;">Transaction alert</div>
+        <div style="margin:0; padding:32px 12px; background:#f4f5f7; font-family:Arial,Helvetica,sans-serif; color:#202124;">
+          <div style="max-width:640px; margin:0 auto; background:#fff; border:1px solid #e1e3e6;">
+            <div style="padding:28px 36px; border-bottom:1px solid #e5e7eb;">
+              <div style="font-size:30px; font-weight:700; letter-spacing:-1px; color:#e82127;">● OmniNotify</div>
             </div>
-          </div>
-
-          <div style="text-align: center; padding: 48px 0 44px;">
-            <div style="width: 88px; height: 88px; line-height: 88px; margin: 0 auto 28px; background: ${directionColor}; border-radius: 50%; color: #963333; font-size: 44px;">${directionIcon}</div>
-            <div style="font-size: 25px; margin-bottom: 18px;">${amountLabel}</div>
-            <div style="font-size: 56px; line-height: 1; color: ${amountColor}; font-weight: 700;">${amountText} <span style="font-size: 30px; font-weight: 400;">${currency}</span></div>
-          </div>
-
-          <div style="padding: 20px 28px; background: #fcfcfc; border-radius: 22px; font-size: 22px;">
-            <div style="display: flex; justify-content: space-between; padding: 0 0 20px; border-bottom: 1px solid #e1e1e1;"><span>Account</span><strong style="color: #111;">${account}</strong></div>
-            <div style="display: flex; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid #e1e1e1;"><span>Balance</span><strong style="color: #111;">${balance}</strong></div>
-            <div style="display: flex; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid #e1e1e1;"><span>Ref ID</span><strong style="color: #111;">${refId}</strong></div>
-            <div style="display: flex; justify-content: space-between; padding: 20px 0 0;"><span>Time</span><strong style="color: #111;">${transactionTime}</strong></div>
-          </div>
-
-          <div style="margin-top: 34px; padding: 22px 28px; background: #ffe0a3; border-radius: 18px; color: #754500; font-size: 20px; line-height: 1.45;">
-            ⚠ &nbsp; Didn’t recognize this transaction? Lock your card or contact support right away.
+            <div style="padding:42px 48px 36px;">
+              <h1 style="margin:0 0 24px; font-size:28px; line-height:1.25; color:#111827;">${safeTitle}</h1>
+              <p style="margin:0 0 28px; font-size:16px; line-height:1.6; color:#4b5563;">${safeMessage}</p>
+              <div style="margin:0 0 28px; padding:22px 24px; background:#f8f9fa; border:1px solid #d9dde3; font-size:16px; color:#4b5563;">
+                <div style="padding:0 0 16px; border-bottom:1px solid #e1e4e8;"><span>Amount</span><strong style="float:right; color:${amountColor};">${amountText} ${currency}</strong></div>
+                <div style="padding:16px 0; border-bottom:1px solid #e1e4e8;"><span>Account</span><strong style="float:right; color:#111827;">${account}</strong></div>
+                <div style="padding:16px 0; border-bottom:1px solid #e1e4e8;"><span>Balance</span><strong style="float:right; color:#111827;">${balance}</strong></div>
+                <div style="padding:16px 0; border-bottom:1px solid #e1e4e8;"><span>Ref ID</span><strong style="float:right; color:#111827;">${refId}</strong></div>
+                <div style="padding:16px 0 0;"><span>Time</span><strong style="float:right; color:#111827;">${transactionTime}</strong></div>
+                <div style="clear:both;"></div>
+              </div>
+              <p style="margin:0; padding-top:24px; border-top:1px solid #e5e7eb; font-size:14px; line-height:1.6; color:#6b7280;">If you did not authorize this transaction, please lock your card or contact support immediately.</p>
+            </div>
+            <div style="padding:22px 36px; background:#f8f9fa; text-align:center; font-size:12px; line-height:1.5; color:#8a9099;">This is an automated message from OmniNotify.<br>&copy; ${new Date().getFullYear()} OmniNotify</div>
           </div>
         </div>`
     });
