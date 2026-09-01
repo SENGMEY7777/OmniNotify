@@ -21,7 +21,19 @@ const getAuditLogs = async () => {
     return result;
 }
 
+const getAuditLogById = async (auditId) => {
+    const auditLog = await auditModel.findAuditById(auditId);
+    if (!auditLog) {
+        throw new Error(`Audit log with id '${auditId}' not found`);
+    }
+    return auditLog;
+}
+
+const getAuditLogStats = async () => auditModel.getAuditStats();
+
 module.exports = {
     writeAuditLog,
-    getAuditLogs
+    getAuditLogs,
+    getAuditLogById,
+    getAuditLogStats
 }
