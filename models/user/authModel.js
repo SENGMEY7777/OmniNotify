@@ -116,6 +116,15 @@ const updateToken = async (userId, token) => {
     );
 };
 
+const updateOtp = async (userId, otp, expiresAt) => {
+    await pool.query(
+        `UPDATE users
+            SET password_reset_otp = ?, password_reset_expires = ?, updated_at = NOW()
+          WHERE user_id = ?`,
+        [otp, expiresAt, userId]
+    );
+};
+
 const findToken = async (token) => {
     const [rows] = await pool.query(
         "SELECT token FROM users WHERE token = ?",
@@ -177,6 +186,7 @@ module.exports = {
     verifyEmail,
     updatePasswordHash,
     updateToken,
+    updateOtp,
     findToken,
     logout
     ,saveTelegramLinkToken,
