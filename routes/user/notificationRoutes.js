@@ -2,12 +2,14 @@ const router = require("express").Router();
 const isLogin = require("../../middlewares/auth");
 const { requireRole } = require("../../middlewares/roleAuthorization");
 const notificationController = require("../../controllers/user/notificationController");
-const isUser = [isLogin, requireRole("user")];
+const validate = require("../../middlewares/validator");
+const { pageQuerySchema, idParamsSchema } = require("../../validators/common");
+const { preferencesSchema } = require("../../validators/userNotificationValidator");
 
-router.get("/notifications", ...isUser, notificationController.getNotifications);
-router.patch("/notifications/:id/read", ...isUser, notificationController.markAsRead);
-router.delete("/notifications/:id", ...isUser, notificationController.remove);
-router.get("/preferences", ...isUser, notificationController.preferences);
-router.put("/preferences", ...isUser, notificationController.preferences);
+router.get("/notifications", isLogin, requireRole("user"), validate(pageQuerySchema, "query"), notificationController.getNotifications);
+router.patch("/notifications/:id/read", isLogin, requireRole("user"), validate(idParamsSchema, "params"), notificationController.markAsRead);
+router.delete("/notifications/:id", isLogin, requireRole("user"), validate(idParamsSchema, "params"), notificationController.remove);
+router.get("/preferences", isLogin, requireRole("user"), notificationController.preferences);
+router.put("/preferences", isLogin, requireRole("user"), validate(preferencesSchema), notificationController.preferences);
 
 module.exports = router;
