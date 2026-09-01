@@ -18,6 +18,6 @@ const upload = multer({
 
 router.put("/update", isLogin, requireRole("user"), validate(updateProfileSchema), profileController.updateProfile);
 router.put('/update-avatar', isLogin, requireRole("user"), upload.single("avatar"), validate(avatarSchema), profileController.updateAvatar);
-router.delete('/delete-avatar', isLogin, requireRole("user"), validate(avatarSchema), profileController.deleteAvatar);
+router.delete('/delete-avatar', isLogin, requireRole("user"), profileController.deleteAvatar);
 
 module.exports = router;
