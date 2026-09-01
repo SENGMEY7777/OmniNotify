@@ -4,7 +4,7 @@ const { requireRole } = require("../../middlewares/roleAuthorization");
 
 const authController = require("../../controllers/user/authController");
 const validate = require("../../middlewares/validator");
-const { registerSchema, loginSchema, verificationQuerySchema, resendVerificationSchema } = require("../../validators/user/authValidator");
+const { registerSchema, loginSchema, verificationQuerySchema, resendVerificationSchema, verifyOtpSchema, resetPasswordSchema } = require("../../validators/user/authValidator");
 
 // User authentication routes
 router.post("/register", validate(registerSchema), authController.register);
@@ -18,6 +18,8 @@ router.post("/resent-verification", validate(resendVerificationSchema), authCont
 
 //reset password
 router.post("/sent-opt", validate(resendVerificationSchema), authController.sentOtp);
+router.post("/verify-opt", validate(verifyOtpSchema), authController.verifyOtp);
+router.post("/reset-password", validate(resetPasswordSchema), authController.resetPassword);
 
 
 module.exports = router;

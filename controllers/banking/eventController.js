@@ -13,7 +13,7 @@ const createTransaction = async (req, res) => {
 const getOptTemplate = async (req, res) => {
     try {
         const notification = await eventService.getOptTemplate(req.body || {});
-        sendResponse(res, 202, true, "OTP notification queued successfully", notification);
+        sendResponse(res, 202, true, "Banking OTP notification queued successfully", notification);
     } catch (error) {
         sendResponse(res, 400, false, error.message);
     }

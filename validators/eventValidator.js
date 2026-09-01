@@ -23,7 +23,10 @@ const transactionSchema = Joi.object({
 
 const otpSchema = Joi.object({
   user_id: uuid.required(),
-  otp_code: Joi.string().trim().pattern(/^\d{4,8}$/).required(),
+  otp_code: Joi.string().trim().pattern(/^\d{6}$/).required().messages({
+    "string.pattern.base": "Banking OTP must be exactly 6 digits",
+    "any.required": "Banking OTP is required",
+  }),
   expires_in_minutes: Joi.number().integer().min(1).max(30).default(5),
   channel: Joi.string().trim().uppercase().valid("TELEGRAM", "PUSH", "EMAIL", "SMS", "IN_APP").default("TELEGRAM"),
   metadata: Joi.object({

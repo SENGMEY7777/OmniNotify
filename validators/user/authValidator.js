@@ -77,9 +77,38 @@ const resendVerificationSchema = Joi.object({
   email: Joi.string().trim().lowercase().pattern(emailRegex).max(254).required(),
 }).unknown(false);
 
+const verifyOtpSchema = Joi.object({
+  email: Joi.string().trim().lowercase().pattern(emailRegex).max(254).required(),
+  otp: Joi.string().trim().pattern(/^[A-Za-z0-9]{6}$/).required().messages({
+    "string.pattern.base": "OTP must be exactly 6 letters or numbers",
+    "any.required": "OTP is required",
+  }),
+}).unknown(false);
+
+const resetPasswordSchema = Joi.object({
+  email: Joi.string().trim().lowercase().pattern(emailRegex).max(254).required(),
+  otp: Joi.string().trim().pattern(/^[A-Za-z0-9]{6}$/).required(),
+  new_password: Joi.string().pattern(passwordRegex),
+  password: Joi.string().pattern(passwordRegex),
+  password_hash: Joi.string().pattern(passwordRegex),
+  confirm_password: Joi.string(),
+}).or("new_password", "password", "password_hash").custom((value, helpers) => {
+  const newPassword = value.new_password || value.password || value.password_hash;
+  if (value.confirm_password !== undefined && value.confirm_password !== newPassword) {
+    return helpers.error("any.only");
+  }
+  return value;
+}).messages({
+    "object.missing": "New password is required",
+    "any.only": "Passwords do not match",
+    "string.pattern.base": "Password must be 12-128 characters and contain uppercase, lowercase, number, and special character",
+  }).unknown(false);
+
 module.exports = {
   registerSchema,
   loginSchema,
   verificationQuerySchema,
   resendVerificationSchema,
+  verifyOtpSchema,
+  resetPasswordSchema,
 };

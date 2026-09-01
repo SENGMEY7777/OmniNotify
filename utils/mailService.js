@@ -55,8 +55,8 @@ const sendOtpEmail = async (to, otp) => {
   await transporter.sendMail({
     from: `OmniNotify <${senderAddress}>`,
     to,
-    subject: "Your verification OTP code",
-    text: `Your verification OTP code is: ${otp}. It expires in 5 minutes.\n\nDo not share this code with anyone, including bank staff.`,
+    subject: "Your password reset OTP code",
+    text: `Your password reset OTP code is: ${otp}. It expires in 5 minutes.\n\nIf you did not request a password reset, please ignore this email.`,
     html: `
       <div style="margin:0;padding:32px 12px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#202124;">
         <div style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e1e3e6;">
@@ -64,14 +64,14 @@ const sendOtpEmail = async (to, otp) => {
             <div style="font-size:30px;font-weight:700;letter-spacing:-1px;color:#e82127;">● OmniNotify</div>
           </div>
           <div style="padding:42px 48px 36px;">
-            <h1 style="margin:0 0 24px;font-size:28px;line-height:1.25;color:#111827;">Your verification OTP code</h1>
-            <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#4b5563;">Your verification OTP code is: <strong>${safeOtp}</strong>. It expires in 5 minutes.</p>
+            <h1 style="margin:0 0 24px;font-size:28px;line-height:1.25;color:#111827;">Your password reset OTP code</h1>
+            <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#4b5563;">Your password reset OTP code is: <strong>${safeOtp}</strong>. It expires in 5 minutes.</p>
             <div style="margin:0 0 28px;padding:24px;text-align:center;background:#f8f9fa;border:1px solid #d9dde3;">
-              <div style="margin-bottom:10px;font-size:12px;font-weight:700;letter-spacing:2px;color:#6b7280;">VERIFICATION CODE</div>
+              <div style="margin-bottom:10px;font-size:12px;font-weight:700;letter-spacing:2px;color:#6b7280;">PASSWORD RESET CODE</div>
               <div style="font-size:40px;line-height:1.2;font-weight:700;letter-spacing:8px;color:#111827;">${safeOtp}</div>
             </div>
             <p style="margin:0;font-size:14px;line-height:1.6;color:#6b7280;">This code expires in <strong>5 minutes</strong>.</p>
-            <p style="margin:24px 0 0;padding-top:24px;border-top:1px solid #e5e7eb;font-size:14px;line-height:1.6;color:#6b7280;">Do not share this code with anyone, including bank staff.</p>
+            <p style="margin:24px 0 0;padding-top:24px;border-top:1px solid #e5e7eb;font-size:14px;line-height:1.6;color:#6b7280;">If you did not request a password reset, please ignore this email.</p>
           </div>
           <div style="padding:22px 36px;background:#f8f9fa;text-align:center;font-size:12px;line-height:1.5;color:#8a9099;">This is an automated message from OmniNotify.<br>&copy; ${new Date().getFullYear()} OmniNotify</div>
         </div>

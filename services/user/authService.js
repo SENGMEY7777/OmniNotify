@@ -11,6 +11,7 @@ const { emitNotification } = require("../../configs/socked");
 const { enqueueNotification } = require("../notificationQueueService");
 const sessionModel = require("../../models/sessionModel");
 
+
 const getDeviceName = (userAgent = "") => {
     const browser = userAgent.includes("Edg/") ? "Edge"
         : userAgent.includes("Chrome/") ? "Chrome"
@@ -297,6 +298,36 @@ const sentOtp = async (email) => {
     await sendOtpEmail(email, otp);
 }
 
+const verifyOtp = async (email, otp) => {
+    const user = await authModel.findPasswordResetOtp(email);
+    if (!user) throw new Error("Email not found");
+
+    if (!user.password_reset_otp || !user.password_reset_expires
+        || new Date(user.password_reset_expires) <= new Date()) {
+        throw new Error("OTP has expired or is invalid");
+    }
+
+    if (user.password_reset_otp !== otp) throw new Error("Invalid OTP");
+
+    return { verified: true };
+};
+
+const resetPassword = async (email, otp, newPassword) => {
+    const user = await authModel.findPasswordResetOtp(email);
+    if (!user) throw new Error("Email not found");
+
+    if (!user.password_reset_otp || !user.password_reset_expires
+        || new Date(user.password_reset_expires) <= new Date()) {
+        throw new Error("OTP has expired or is invalid");
+    }
+
+    if (user.password_reset_otp !== otp) throw new Error("Invalid OTP");
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await authModel.updatePasswordHash(user.user_id, passwordHash);
+    await authModel.clearPasswordResetOtp(user.user_id);
+};
+
 module.exports = {
     register,
     verifyEmail,
@@ -305,5 +336,7 @@ module.exports = {
     getAll,
     getMe,
     logout,
-    sentOtp
+    sentOtp,
+    verifyOtp,
+    resetPassword
 };

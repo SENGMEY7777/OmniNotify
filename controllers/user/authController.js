@@ -91,11 +91,32 @@ const sentOtp = async (req, res) => {
     try {
         const { email } = req.validateBody || req.body || {};
         const result = await authService.sentOtp(email);
-        sendResponse(res, 200, true, "OTP sent successfully", result);
+        sendResponse(res, 200, true, "Password reset OTP sent successfully", result);
     } catch (error) {
         sendResponse(res, 500, false, error.message);
     }
 }
+
+const verifyOtp = async (req, res) => {
+    try {
+        const { email, otp } = req.validateBody || req.body || {};
+        const result = await authService.verifyOtp(email, otp);
+        sendResponse(res, 200, true, "OTP verified successfully", result);
+    }catch (error) {
+        sendResponse(res, error.message === "Email not found" ? 404 : 400, false, error.message);
+    }
+};
+
+const resetPassword = async (req, res) => {
+    try {
+        const body = req.validateBody || req.body || {};
+        const newPassword = body.new_password || body.password || body.password_hash;
+        await authService.resetPassword(body.email, body.otp, newPassword);
+        sendResponse(res, 200, true, "Password reset successfully");
+    } catch (error) {
+        sendResponse(res, error.message === "Email not found" ? 404 : 400, false, error.message);
+    }
+};
 
 module.exports = {
     register,
@@ -105,5 +126,7 @@ module.exports = {
     getAllUser,
     getMe,
     logout,
-    sentOtp
+    sentOtp,
+    verifyOtp,
+    resetPassword
 };

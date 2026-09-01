@@ -125,6 +125,24 @@ const updateOtp = async (userId, otp, expiresAt) => {
     );
 };
 
+const findPasswordResetOtp = async (email) => {
+    const [rows] = await pool.query(
+        `SELECT user_id, password_reset_otp, password_reset_expires
+           FROM users WHERE email = ? LIMIT 1`,
+        [email]
+    );
+    return rows[0];
+};
+
+const clearPasswordResetOtp = async (userId) => {
+    await pool.query(
+        `UPDATE users SET password_reset_otp = NULL,
+                password_reset_expires = NULL, updated_at = NOW()
+          WHERE user_id = ?`,
+        [userId]
+    );
+};
+
 const findToken = async (token) => {
     const [rows] = await pool.query(
         "SELECT token FROM users WHERE token = ?",
@@ -187,6 +205,8 @@ module.exports = {
     updatePasswordHash,
     updateToken,
     updateOtp,
+    findPasswordResetOtp,
+    clearPasswordResetOtp,
     findToken,
     logout
     ,saveTelegramLinkToken,
