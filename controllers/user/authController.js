@@ -44,8 +44,11 @@ const login = async (req, res) => {
 
 const getAllUser = async (req, res) => {
     try {
-        const result = await authService.getAll();
-        sendResponse(res, 200, true, "Get all user successfully", result);
+        const users = await authService.getAll();
+        sendResponse(res, 200, true, "Users retrieved successfully", {
+            total: users.length,
+            users
+        });
     } catch (error) {
         sendResponse(res, 500, false, error.message);
     }
