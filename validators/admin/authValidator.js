@@ -31,7 +31,7 @@ const userSchema = Joi.object({
   .messages({
     "object.missing": "Password is required",
   })
-  .unknown(true);
+  .unknown(false);
 
 
 module.exports = {
