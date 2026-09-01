@@ -1,10 +1,16 @@
 const authService = require("../../services/user/authService");
+const auditService = require("../../services/admin/auditService");
 const sendResponse = require("../../utils/responeHelper");
 
 const register = async (req, res) => {
     try {
         const body = req.validateBody || req.body || {};
         const result = await authService.register(body);
+        await auditService.writeAuditLog({
+            user_id: result.user_id, action: "REGISTER", entity_type: "USER", entity_id: result.user_id,
+            new_value: { email: result.email, full_name: result.full_name },
+            ip_address: req.ip, user_agent: req.get("user-agent")
+        });
         sendResponse(res, 200, true, "Register successfully", result);
     } catch (error) {
         sendResponse(res, 400, false, error.message);
@@ -35,6 +41,10 @@ const login = async (req, res) => {
         const result = await authService.login(email, password_hash, {
             ip: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress,
             userAgent: req.headers["user-agent"] || "Unknown"
+        });
+        await auditService.writeAuditLog({
+            user_id: result.user.user_id, action: "LOGIN_SUCCESS", entity_type: "USER",
+            entity_id: result.user.user_id, ip_address: req.ip, user_agent: req.get("user-agent")
         });
         sendResponse(res, 200, true, "Login successfully", result);
     } catch (error) {
@@ -67,6 +77,10 @@ const getMe = async (req, res) => {
 const logout = async (req, res) => {
     try {
         await authService.logout(req.token);
+        await auditService.writeAuditLog({
+            user_id: req.user.id, action: "LOGOUT", entity_type: "USER", entity_id: req.user.id,
+            ip_address: req.ip, user_agent: req.get("user-agent")
+        });
         sendResponse(res, 200, true, "Logout successfully");
     } catch (error) {
         sendResponse(res, 500, false, error.message); 
