@@ -24,6 +24,7 @@ const profileRoutes = require('./routes/user/profielRoute');
 const bankingEventRoutes = require('./routes/banking/eventRoute');
 const loginEventRoutes = require('./routes/events/loginEventRoute');
 const auditLogRoutes = require('./routes/admin/auditLogRoute');
+const adminProfileRoutes = require('./routes/admin/profileRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
@@ -42,6 +43,7 @@ app.use('/api/banking', bankingEventRoutes);
 app.use('/api/events', loginEventRoutes);
 app.use('/api/banking/audit', bankingEventRoutes);
 app.use('/api/admin/audit', auditLogRoutes);
+app.use('/api/auth/admin/profile', adminProfileRoutes);
 
 
 const io = setupSocked(httpServer);
