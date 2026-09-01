@@ -9,6 +9,15 @@ const findUserByEmail = async (email) => {
     return result[0];
 }
 
+const findUserAccountByEmail = async (email) => {
+    const [result] = await pool.query(
+        "SELECT * FROM users WHERE email = ? AND role = 'user' LIMIT 1",
+        [email]
+    );
+
+    return result[0];
+}
+
 const findUserByPwd = async (password_hash) => {
     const [result] = await pool.query(
         "SELECT * FROM users WHERE password_hash = ? LIMIT 1",
@@ -157,6 +166,7 @@ const linkTelegramChat = async (token, chatId) => {
 
 module.exports = {
     findUserByEmail,
+    findUserAccountByEmail,
     findUserByPwd,
     findUserById,
     findAllUsers,
