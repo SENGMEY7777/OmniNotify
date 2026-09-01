@@ -6,7 +6,10 @@ const login = async (req, res) => {
     try {
         const body = req.body || {};
         const password = body.password ?? body.password_hash ?? body.passwordHash;
-        let result = await authService.login(body.email, password);
+        let result = await authService.login(body.email, password, {
+            ip: req.ip,
+            userAgent: req.get("user-agent"),
+        });
         await auditService.writeAuditLog({
             user_id: result.user.user_id, action: "LOGIN_SUCCESS", entity_type: "USER",
             entity_id: result.user.user_id, ip_address: req.ip, user_agent: req.get("user-agent")
