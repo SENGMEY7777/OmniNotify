@@ -43,9 +43,7 @@ const registerSchema = Joi.object({
       "any.required": "Password is required",
     }),
 
-  role: Joi.string().valid("user", "admin", "service").optional(),
-  status: Joi.number().valid(0, 1).optional(),
-}).unknown(true);
+}).unknown(false);
 
 const loginSchema = Joi.object({
   email: Joi.string()
@@ -65,7 +63,7 @@ const loginSchema = Joi.object({
     "string.empty": "Password is required",
     "any.required": "Password is required",
   }),
-}).unknown(true);
+}).unknown(false);
 
 module.exports = {
   registerSchema,
