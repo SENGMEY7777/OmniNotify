@@ -1,15 +1,16 @@
 const Joi = require("joi");
 
-const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-zA-Z0-9-]+\.)+com$/i;
+const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/;
 
 const passwordRegex =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{12,128}$/;
 
 const registerSchema = Joi.object({
-  full_name: Joi.string().trim().min(2).max(100).required().messages({
+  full_name: Joi.string().trim().min(2).max(100).pattern(/^[\p{L}\p{M} .'-]+$/u).required().messages({
     "string.empty": "Full name is required",
     "string.min": "Full name must be at least 2 characters",
     "string.max": "Full name must not exceed 100 characters",
+    "string.pattern.base": "Full name contains invalid characters",
     "any.required": "Full name is required",
   }),
 
@@ -26,10 +27,9 @@ const registerSchema = Joi.object({
       "any.required": "Email is required",
     }),
 
-  phone_number: Joi.string().trim().min(7).max(20).required().messages({
+  phone_number: Joi.string().trim().pattern(/^\+?[1-9]\d{6,14}$/).required().messages({
     "string.empty": "Phone number is required",
-    "string.min": "Phone number must be at least 7 characters",
-    "string.max": "Phone number must not exceed 20 characters",
+    "string.pattern.base": "Phone number must be a valid international number",
     "any.required": "Phone number is required",
   }),
 
@@ -65,7 +65,21 @@ const loginSchema = Joi.object({
   }),
 }).unknown(false);
 
+const verificationQuerySchema = Joi.object({
+  token: Joi.string().trim().hex().length(64).required().messages({
+    "string.hex": "Verification token must be hexadecimal",
+    "string.length": "Verification token is invalid",
+    "any.required": "Verification token is required",
+  }),
+}).unknown(false);
+
+const resendVerificationSchema = Joi.object({
+  email: Joi.string().trim().lowercase().pattern(emailRegex).max(254).required(),
+}).unknown(false);
+
 module.exports = {
   registerSchema,
   loginSchema,
+  verificationQuerySchema,
+  resendVerificationSchema,
 };
