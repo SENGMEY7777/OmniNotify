@@ -31,6 +31,20 @@ const findAuditById = async (audit_id) => {
     return result[0];
 }
 
+const getAuditStats = async () => {
+    const [[totalRows], [actionRows], [entityRows]] = await Promise.all([
+        pool.query("SELECT COUNT(*) AS total FROM audit_logs"),
+        pool.query("SELECT action, COUNT(*) AS total FROM audit_logs GROUP BY action ORDER BY total DESC"),
+        pool.query("SELECT entity_type, COUNT(*) AS total FROM audit_logs GROUP BY entity_type ORDER BY total DESC"),
+    ]);
+
+    return {
+        total: Number(totalRows[0]?.total || 0),
+        by_action: actionRows,
+        by_entity_type: entityRows,
+    };
+};
+
 const getAllAuditLogs = async (page, limit) => {
     const offset = (page - 1) * limit;
     const [result] = await pool.query(
@@ -45,5 +59,6 @@ module.exports = {
     createAuditLog,
     findAllAuditLogs,
     findAuditById,
+    getAuditStats,
     getAllAuditLogs
 };
