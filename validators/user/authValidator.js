@@ -27,7 +27,7 @@ const registerSchema = Joi.object({
       "any.required": "Email is required",
     }),
 
-  phone_number: Joi.string().trim().pattern(/^\+?[1-9]\d{6,14}$/).required().messages({
+  phone_number: Joi.string().trim().pattern(/^(?:0[1-9]\d{7,13}|\+[1-9]\d{6,14})$/).required().messages({
     "string.empty": "Phone number is required",
     "string.pattern.base": "Phone number must be a valid international number",
     "any.required": "Phone number is required",
