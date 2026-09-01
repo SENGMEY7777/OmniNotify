@@ -28,7 +28,21 @@ const updateAvatar = async (req, res) => {
         sendResponse(res, statusCode, false, error.message);
     }
 };
+
+const deleteAvatar = async (req, res) => {
+    try {
+        await profileService.deleteAvatar(req.user.id);
+        return sendResponse(res, 200, true, "Avatar deleted successfully");
+    } catch (error) {
+        const statusCode = ["User not found", "Avatar does not exist"].includes(error.message)
+            ? 404
+            : 500;
+        sendResponse(res, statusCode, false, error.message);
+    }
+};
+
 module.exports = {
     updateProfile,
-    updateAvatar
+    updateAvatar,
+    deleteAvatar
 };
