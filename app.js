@@ -24,10 +24,10 @@ const userNotificationRoutes = require('./routes/user/notificationRoutes');
 const telegramRoutes = require('./routes/user/telegramRoutes');
 const bankingEventRoutes = require('./routes/banking/eventRoute');
 const loginEventRoutes = require('./routes/events/loginEventRoute');
+const auditLogRoutes = require('./routes/admin/auditLogRoute');
 
 
 app.use('/api/auth/admin', authRoutes);
-// Admin notification alias kept for clients using the /api/auth/admin prefix.
 app.use('/api/auth/admin/notification', notificationRoutes);
 app.use('/api/admin/template', templateRoutes);
 app.use('/api/admin/notification', notificationRoutes);
@@ -40,6 +40,7 @@ app.use('/api/auth/users/telegram', telegramRoutes);
 app.use('/api/banking', bankingEventRoutes);
 app.use('/api/events', loginEventRoutes);
 app.use('/api/banking/audit', bankingEventRoutes);
+app.use('/api/admin/audit', auditLogRoutes);
 
 
 const io = setupSocked(httpServer);
