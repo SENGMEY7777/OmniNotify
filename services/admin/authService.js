@@ -2,8 +2,10 @@ const authModel = require("../../models/admin/authModel");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const jwtConfig = require("../../configs/jwt");
+const { v4: uuidv4 } = require("uuid");
+const sessionModel = require("../../models/sessionModel");
 
-const login = async (email, password) => {
+const login = async (email, password, requestMeta = {}) => {
     if (!email || !password) {
         throw new Error("Invalid email or password");
     }
@@ -33,6 +35,15 @@ const login = async (email, password) => {
         { expiresIn: jwtConfig.expiresIn }
     );
     await authModel.setToken(admin.user_id, token);
+    const decodedToken = jwt.decode(token);
+    await sessionModel.create({
+        sessionId: uuidv4(),
+        userId: admin.user_id,
+        token,
+        ipAddress: requestMeta.ip,
+        userAgent: requestMeta.userAgent,
+        expiresAt: new Date(decodedToken.exp * 1000),
+    });
     return { token, user: {
         user_id: admin.user_id,
         full_name: admin.full_name,
@@ -46,10 +57,9 @@ const login = async (email, password) => {
 }
 
 const logout = async (token) => {
-    if (!token) {
+    if (!token || !(await sessionModel.removeByToken(token))) {
         throw new Error("Invalid token");
     }
-    await authModel.updateToken(token);
 }
 
 
