@@ -1,12 +1,10 @@
 const express = require('express');
-const dotenv = require('dotenv');
+require('dotenv').config();
 const http = require('http');
 const setupSocked = require('./configs/socked');
 const { bootTelegramBot } = require('./configs/telegram');
 const cors = require('cors');
 
-
-dotenv.config();
 const app = express();
 
 const port = process.env.PORT || 3000;
