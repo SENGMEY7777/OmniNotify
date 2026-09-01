@@ -1,8 +1,8 @@
-const sendResponse = (res, statusCode, success, message, data=null, error=null) =>{
+const sendResponse = (res, statusCode, success, message, data = undefined, error = null) => {
     return res.status(statusCode).json({
         success,
         message,
-        data,
+        ...(data !== null && data !== undefined && { data }),
         ...(error && {error})
     });
 };
