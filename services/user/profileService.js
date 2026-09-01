@@ -1,4 +1,16 @@
 const profileModel = require("../../models/user/profileModel");
+const cloudinary = require("../../configs/cloudinary");
+
+const uploadAvatar = (file) => new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+        {
+            folder: "omninotify/avatars",
+            resource_type: "image",
+        },
+        (error, result) => error ? reject(error) : resolve(result)
+    );
+    stream.end(file.buffer);
+});
 
 const updateProfile = async (userId, body) => {
     const current = await profileModel.getProfile(userId);
@@ -23,6 +35,27 @@ const updateProfile = async (userId, body) => {
     return profileModel.getProfile(userId);
 };
 
+const updateAvatar = async (userId, { file, avatarUrl }) => {
+    const current = await profileModel.getProfile(userId);
+    if (!current) {
+        throw new Error("User not found");
+    }
+
+    let finalAvatarUrl = avatarUrl;
+    if (file) {
+        const uploaded = await uploadAvatar(file);
+        finalAvatarUrl = uploaded.secure_url;
+    }
+
+    if (finalAvatarUrl === undefined) {
+        throw new Error("Avatar file or avatar_url is required");
+    }
+
+    await profileModel.updateAvatar(userId, finalAvatarUrl);
+    return profileModel.getProfile(userId);
+};
+
 module.exports = {
-    updateProfile
+    updateProfile,
+    updateAvatar
 };
