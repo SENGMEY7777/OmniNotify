@@ -26,6 +26,16 @@ const updateProfile = async ({ userId, fullName, email, phoneNumber, gender }) =
     return result;
 };
 
+const updateAvatar = async (userId, avatarUrl) => {
+    const [result] = await pool.query(
+        `UPDATE users
+            SET avatar_url = ?, updated_at = NOW()
+          WHERE user_id = ?`,
+        [avatarUrl, userId]
+    );
+    return result;
+};
+
 const getProfile = async (userId) => {
     const [rows] = await pool.query(
         `SELECT user_id, full_name, email, phone_number, gender, avatar_url, role,
@@ -42,5 +52,6 @@ module.exports = {
     findUserByEmail,
     findUserByPhone,
     getProfile,
-    updateProfile
+    updateProfile,
+    updateAvatar
 };
