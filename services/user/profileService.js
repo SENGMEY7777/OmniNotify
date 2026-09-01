@@ -55,7 +55,24 @@ const updateAvatar = async (userId, { file, avatarUrl }) => {
     return profileModel.getProfile(userId);
 };
 
+
+const deleteAvatar = async (userId) => {
+    const current = await profileModel.getProfile(userId);
+    if (!current) {
+        throw new Error("User not found");
+    }
+
+    if (!current.avatar_url) {
+        throw new Error("Avatar does not exist");
+    }
+
+    await profileModel.updateAvatar(userId, null);
+    return profileModel.getProfile(userId);
+};
+
 module.exports = {
     updateProfile,
-    updateAvatar
+    updateAvatar,
+    deleteAvatar
+
 };
