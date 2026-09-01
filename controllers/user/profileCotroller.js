@@ -14,6 +14,21 @@ const updateProfile = async (req, res) => {
     }
 };
 
+const updateAvatar = async (req, res) => {
+    try {
+        const avatarUrl = req.body?.avatar_url;
+        const result = await profileService.updateAvatar(req.user.id, {
+            file: req.file,
+            avatarUrl,
+        });
+        sendResponse(res, 200, true, "Avatar updated successfully", result);
+    } catch (error) {
+        const statusCode = error.message === "User not found" ? 404
+            : error.message === "Avatar file or avatar_url is required" ? 400 : 500;
+        sendResponse(res, statusCode, false, error.message);
+    }
+};
 module.exports = {
-    updateProfile
+    updateProfile,
+    updateAvatar
 };
