@@ -19,10 +19,42 @@ const getAuditLogs = async (req, res) => {
     }
 }
 
-const getAuditLogsByUserId = async (req, res) => {
-    
+const getAuditLogById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const auditLog = await auditService.getAuditLogById(id);
+        res.status(200).json({
+            success: true,
+            message: "Audit log retrieved successfully",
+            data: auditLog
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
 }
 
+const getAuditLogStats = async (req, res) => {
+    try {
+        const stats = await auditService.getAuditLogStats();
+        res.status(200).json({
+            success: true,
+            message: "Audit log statistics retrieved successfully",
+            data: stats
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+            data: null
+        });
+    }
+};
+
 module.exports = {
-    getAuditLogs
+    getAuditLogs,
+    getAuditLogById,
+    getAuditLogStats
 }
