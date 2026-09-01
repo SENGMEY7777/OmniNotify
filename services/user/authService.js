@@ -9,6 +9,7 @@ const notificationModel = require("../../models/admin/notificationModel");
 const templateModel = require("../../models/admin/templateModel");
 const { emitNotification } = require("../../configs/socked");
 const { enqueueNotification } = require("../notificationQueueService");
+const sessionModel = require("../../models/sessionModel");
 
 const getDeviceName = (userAgent = "") => {
     const browser = userAgent.includes("Edg/") ? "Edge"
@@ -208,6 +209,15 @@ const login = async (email, password_hash, requestMeta = {}) => {
     );
 
     await authModel.updateToken(user.user_id, token);
+    const decodedToken = jwt.decode(token);
+    await sessionModel.create({
+        sessionId: uuidv4(),
+        userId: user.user_id,
+        token,
+        ipAddress: requestMeta.ip,
+        userAgent: requestMeta.userAgent,
+        expiresAt: new Date(decodedToken.exp * 1000),
+    });
 
     await createLoginAlert(user, token, requestMeta);
 
@@ -248,12 +258,10 @@ const getMe = async (user_id) => {
 }
 
 const logout = async (token) => {
-    const user = await authModel.findToken(token);
-    if (!user) {
+    if (!(await sessionModel.removeByToken(token))) {
         throw new Error("Invalid token");
     }
-    await authModel.logout(token);
-}
+};
 
 module.exports = {
     register,
