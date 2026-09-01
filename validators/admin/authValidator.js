@@ -2,9 +2,6 @@ const Joi = require("joi");
 
 const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
-const passwordRegex =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]).{12,128}$/;
-
 const userSchema = Joi.object({
   email: Joi.string()
     .trim()
@@ -19,15 +16,13 @@ const userSchema = Joi.object({
       "any.required": "Email is required",
     }),
 
-  password: Joi.string()
-    .pattern(passwordRegex)
-    .max(128)
-    .messages({
-      "string.empty": "Password is required",
-      "string.pattern.base":
-        "Password must be 12-128 characters and contain at least one uppercase letter, one lowercase letter, one number, and one special character",
-      "string.max": "Password must not exceed 128 characters",
-    }),
+  // Login must not enforce password creation policy. Existing credentials are
+  // validated by the authentication service; strength rules belong to signup
+  // and password-change flows.
+  password: Joi.string().min(1).max(128).messages({
+    "string.empty": "Password is required",
+    "string.max": "Password must not exceed 128 characters",
+  }),
 
   password_hash: Joi.string().min(1).max(128),
   passwordHash: Joi.string().min(1).max(128),
