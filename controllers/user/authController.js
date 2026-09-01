@@ -87,6 +87,16 @@ const logout = async (req, res) => {
     }
 }
 
+const sentOtp = async (req, res) => {
+    try {
+        const { email } = req.validateBody || req.body || {};
+        const result = await authService.sentOtp(email);
+        sendResponse(res, 200, true, "OTP sent successfully", result);
+    } catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
+}
+
 module.exports = {
     register,
     verifyEmail,
@@ -94,5 +104,6 @@ module.exports = {
     login,
     getAllUser,
     getMe,
-    logout
+    logout,
+    sentOtp
 };
