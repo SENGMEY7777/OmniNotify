@@ -178,7 +178,7 @@ const login = async (email, password_hash, requestMeta = {}) => {
         throw new Error("Invalid email or password");
     }
 
-    const user = await authModel.findUserByEmail(email);
+    const user = await authModel.findUserAccountByEmail(email);
     if (!user || !user.status) {
         throw new Error("Invalid email or password");
     }
