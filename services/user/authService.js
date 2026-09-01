@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const jwtConfig = require("../../configs/jwt");
 const { v4: uuidv4 } = require("uuid");
 const crypto = require("crypto");
-const { sendVerificationEmail } = require("../../utils/mailService");
+const { sendVerificationEmail, sendOtpEmail } = require("../../utils/mailService");
 const notificationModel = require("../../models/admin/notificationModel");
 const templateModel = require("../../models/admin/templateModel");
 const { emitNotification } = require("../../configs/socked");
@@ -263,6 +263,40 @@ const logout = async (token) => {
     }
 };
 
+const sentOtp = async (email) => {
+    const checkEmail = await authModel.findUserByEmail(email);
+    if (!checkEmail) {
+        throw new Error("Email not found");
+    }
+
+    const digits = "0123456789";
+    const uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const lowercase = "abcdefghijkmnopqrstuvwxyz";
+    const allCharacters = digits + uppercase + lowercase;
+    const randomCharacter = (characters) => characters[crypto.randomInt(characters.length)];
+    const otpCharacters = [
+        randomCharacter(digits),
+        randomCharacter(uppercase),
+        randomCharacter(lowercase),
+    ];
+
+    while (otpCharacters.length < 6) {
+        otpCharacters.push(randomCharacter(allCharacters));
+    }
+
+    for (let index = otpCharacters.length - 1; index > 0; index -= 1) {
+        const swapIndex = crypto.randomInt(index + 1);
+        [otpCharacters[index], otpCharacters[swapIndex]] = [otpCharacters[swapIndex], otpCharacters[index]];
+    }
+
+    const otp = otpCharacters.join("");
+    const otpExpires = new Date(Date.now() + 5 * 60 * 1000);
+
+    await authModel.updateOtp(checkEmail.user_id, otp, otpExpires);
+
+    await sendOtpEmail(email, otp);
+}
+
 module.exports = {
     register,
     verifyEmail,
@@ -270,5 +304,6 @@ module.exports = {
     login,
     getAll,
     getMe,
-    logout
+    logout,
+    sentOtp
 };
