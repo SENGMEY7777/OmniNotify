@@ -75,11 +75,7 @@ const updateNotification = async (id, body = {}) => {
     return sanitizeNotification(await notifyModel.findNotifyById(id));
 };
 
-const getState = async () => {
-    let result = await notifyModel.getLogStats();
-
-    return result;
-}
+const getState = async () => notifyModel.getChannelStats();
 
 module.exports = {
     createNotification,

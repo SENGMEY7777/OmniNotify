@@ -10,6 +10,16 @@ const worker = new Worker(
         await notificationModel.updateStatus(job.data.notification_id, "QUEUED");
         await deliverNotification(job.data);
         await notificationModel.updateStatus(job.data.notification_id, "DELIVERED");
+        await notificationModel.createDeliveryLog({
+            notificationId: job.data.notification_id,
+            channel: job.data.channel,
+            provider: job.data.channel === "EMAIL" ? "SMTP"
+                : job.data.channel === "TELEGRAM" ? "TELEGRAM"
+                    : job.data.channel === "PUSH" || job.data.channel === "IN_APP" ? "SOCKET_IO"
+                        : job.data.channel,
+            status: "SUCCESS",
+            attemptCount: job.attemptsMade + 1,
+        });
         return { notification_id: job.data.notification_id, status: "DELIVERED" };
     },
     {
@@ -30,6 +40,17 @@ worker.on("failed", async (job, error) => {
         job.data.notification_id,
         finalAttempt ? "FAILED" : "QUEUED"
     );
+    await notificationModel.createDeliveryLog({
+        notificationId: job.data.notification_id,
+        channel: job.data.channel,
+        provider: job.data.channel === "EMAIL" ? "SMTP"
+            : job.data.channel === "TELEGRAM" ? "TELEGRAM"
+                : job.data.channel === "PUSH" || job.data.channel === "IN_APP" ? "SOCKET_IO"
+                    : job.data.channel,
+        status: "FAILED",
+        attemptCount: job.attemptsMade,
+        errorMessage: error.message,
+    });
     console.error(`Notification delivery failed (${job.data.notification_id}): ${error.message}`);
 });
 

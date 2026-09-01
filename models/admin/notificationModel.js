@@ -71,6 +71,22 @@ const updateStatus = async (notificationId, status) => {
     return result.affectedRows > 0;
 };
 
+const createDeliveryLog = async ({
+    notificationId,
+    channel,
+    provider,
+    status,
+    attemptCount = 1,
+    errorMessage = null,
+}) => {
+    await pool.query(
+        `INSERT INTO notification_logs
+            (log_id, notification_id, channel, provider, status, attempt_count, error_message, executed_at)
+         VALUES (UUID(), ?, ?, ?, ?, ?, ?, NOW())`,
+        [notificationId, channel, provider, status, attemptCount, errorMessage]
+    );
+};
+
 const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_type, search } = {}) => {
     const parsedLimit = Number(limit);
     const offset = (Number(page) - 1) * parsedLimit;
@@ -245,14 +261,43 @@ const getLogStats = async () => {
     return stats;
 };
 
+const getChannelStats = async () => {
+    const [rows] = await pool.query(
+        `SELECT CASE WHEN channel = 'IN_APP' THEN 'PUSH' ELSE channel END AS channel,
+                COUNT(*) AS count
+           FROM notifications
+          WHERE deleted_at IS NULL
+            AND channel IN ('IN_APP', 'PUSH', 'EMAIL', 'TELEGRAM')
+          GROUP BY CASE WHEN channel = 'IN_APP' THEN 'PUSH' ELSE channel END`
+    );
+
+    const order = ["PUSH", "EMAIL", "TELEGRAM"];
+    const counts = Object.fromEntries(rows.map((row) => [row.channel, Number(row.count)]));
+    const total = order.reduce((sum, channel) => sum + (counts[channel] || 0), 0);
+
+    return {
+        total,
+        channels: order.map((channel) => {
+            const count = counts[channel] || 0;
+            return {
+                channel,
+                count,
+                percentage: total ? Math.round((count / total) * 100) : 0,
+            };
+        }),
+    };
+};
+
 module.exports = {
     create,
     update,
     updateStatus,
+    createDeliveryLog,
     findNotifyById,
     getAll,
     getStats,
     getAllLogs,
     getLogsByNotificationId,
-    getLogStats
+    getLogStats,
+    getChannelStats
 };
