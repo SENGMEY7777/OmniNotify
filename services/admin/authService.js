@@ -65,5 +65,5 @@ const logout = async (token) => {
 
 module.exports = {
     login,
-    logout
+    logout,
 };
