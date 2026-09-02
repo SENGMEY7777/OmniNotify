@@ -1,5 +1,6 @@
 const authModel = require("../models/user/authModel");
 const { sendNotificationEmail } = require("../utils/mailService");
+const { sendPlasgateSms } = require("./plasgateSmsService");
 
 const sendTelegram = async (chatId, text) => {
     if (!process.env.TELEGRAM_BOT_TOKEN) {
@@ -62,12 +63,10 @@ const deliverNotification = async (notification) => {
             });
             return;
         }
-
-        if (!process.env.SMS_PROVIDER_URL || !process.env.SMS_API_KEY) {
-            throw new Error("SMS provider is not configured");
-        }
-        // Add the provider-specific HTTP request here.
-        throw new Error("SMS provider adapter is not implemented");
+        await sendPlasgateSms(
+            user.phone_number,
+            `${notification.title}: ${notification.body}`
+        );
     }
 
 };
