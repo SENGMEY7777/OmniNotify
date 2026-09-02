@@ -288,6 +288,82 @@ const getChannelStats = async () => {
     };
 };
 
+const getDashboardStats = async ({ from, to }) => {
+    const params = [from, to];
+    const baseWhere = `WHERE deleted_at IS NULL AND created_at >= ? AND created_at < ?`;
+
+    const [summaryRows] = await pool.query(
+        `SELECT
+            COUNT(*) AS total,
+            SUM(status IN ('DELIVERED', 'READ')) AS delivered,
+            SUM(status IN ('PENDING', 'QUEUED')) AS pending,
+            SUM(status = 'FAILED') AS failed,
+            SUM(read_at IS NULL) AS unread
+         FROM notifications
+         ${baseWhere}`,
+        params
+    );
+
+    const [activity] = await pool.query(
+        `SELECT DATE_FORMAT(DATE(created_at), '%Y-%m-%d') AS date,
+                COUNT(*) AS total,
+                SUM(status IN ('DELIVERED', 'READ')) AS delivered,
+                SUM(status IN ('PENDING', 'QUEUED')) AS pending,
+                SUM(status = 'FAILED') AS failed
+           FROM notifications
+          ${baseWhere}
+          GROUP BY DATE(created_at)
+          ORDER BY date ASC`,
+        params
+    );
+
+    const [channels] = await pool.query(
+        `SELECT channel, COUNT(*) AS count
+           FROM notifications
+          ${baseWhere}
+          GROUP BY channel
+          ORDER BY count DESC`,
+        params
+    );
+
+    const [eventTypes] = await pool.query(
+        `SELECT event_type, COUNT(*) AS count
+           FROM notifications
+          ${baseWhere}
+          GROUP BY event_type
+          ORDER BY count DESC`,
+        params
+    );
+
+    const summary = summaryRows[0] || {};
+    const total = Number(summary.total || 0);
+    const delivered = Number(summary.delivered || 0);
+    const failed = Number(summary.failed || 0);
+    const attempted = delivered + failed;
+
+    return {
+        period: { from, to },
+        summary: {
+            total,
+            delivered,
+            pending: Number(summary.pending || 0),
+            failed,
+            unread: Number(summary.unread || 0),
+            delivery_rate: attempted ? Number(((delivered / attempted) * 100).toFixed(1)) : 0,
+            failure_rate: attempted ? Number(((failed / attempted) * 100).toFixed(1)) : 0,
+        },
+        activity: activity.map((row) => ({
+            date: row.date,
+            total: Number(row.total),
+            delivered: Number(row.delivered || 0),
+            pending: Number(row.pending || 0),
+            failed: Number(row.failed || 0),
+        })),
+        channels: channels.map((row) => ({ channel: row.channel, count: Number(row.count) })),
+        event_types: eventTypes.map((row) => ({ event_type: row.event_type, count: Number(row.count) })),
+    };
+};
+
 module.exports = {
     create,
     update,
@@ -299,5 +375,6 @@ module.exports = {
     getAllLogs,
     getLogsByNotificationId,
     getLogStats,
-    getChannelStats
+    getChannelStats,
+    getDashboardStats
 };
