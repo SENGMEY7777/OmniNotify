@@ -45,8 +45,8 @@ const createNotification = async (body) => {
     return notification;
 };
 
-const getAllNotification = async () => {
-    let result = await notifyModel.getAll();
+const getAllNotification = async (query = {}) => {
+    let result = await notifyModel.getAll(query);
 
     return result;
 }
@@ -77,6 +77,29 @@ const updateNotification = async (id, body = {}) => {
 
 const getState = async () => notifyModel.getChannelStats();
 
+const getDashboardStats = async (query = {}) => {
+    const days = Math.min(Math.max(Number(query.days) || 7, 1), 366);
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    const endDate = query.to || new Date().toISOString().slice(0, 10);
+    const startDate = query.from || (() => {
+        const date = new Date(`${endDate}T00:00:00Z`);
+        date.setUTCDate(date.getUTCDate() - (days - 1));
+        return date.toISOString().slice(0, 10);
+    })();
+    if (!datePattern.test(startDate) || Number.isNaN(new Date(`${startDate}T00:00:00Z`).getTime())) {
+        throw new Error("from must be a valid date in YYYY-MM-DD format");
+    }
+    if (!datePattern.test(endDate) || Number.isNaN(new Date(`${endDate}T00:00:00Z`).getTime())) {
+        throw new Error("to must be a valid date in YYYY-MM-DD format");
+    }
+    if (startDate > endDate) throw new Error("from must be before or equal to to");
+
+    const toExclusive = new Date(`${endDate}T00:00:00Z`);
+    toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+    const formatDate = (date) => date.toISOString().slice(0, 10);
+    return notifyModel.getDashboardStats({ from: startDate, to: formatDate(toExclusive) });
+};
+
 module.exports = {
     createNotification,
     getAllNotification,
@@ -85,5 +108,6 @@ module.exports = {
     markQueued,
     updateNotification,
     sanitizeNotification,
-    getState
+    getState,
+    getDashboardStats
 }
