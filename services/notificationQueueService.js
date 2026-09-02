@@ -18,7 +18,12 @@ const queue = new Queue(NOTIFICATION_QUEUE, {
 const enqueueNotification = (notification) => queue.add(
     "deliver-notification",
     notification,
-    { jobId: notification.notification_id }
+    {
+        jobId: notification.notification_id,
+        delay: ["SMS", "ALL"].includes(String(notification.channel || "").toUpperCase())
+            ? Number(process.env.SMS_DELAY_MS || 5000)
+            : 0,
+    }
 );
 
 const closeNotificationQueue = () => queue.close();
