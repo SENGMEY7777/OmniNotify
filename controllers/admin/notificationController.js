@@ -30,7 +30,7 @@ const updateNotification = async (req, res) => {
 
 const getAllNotification = async (req, res) => {
     try {
-        let result = await notifyService.getAllNotification();
+        let result = await notifyService.getAllNotification(req.validateQuery || req.query);
         sendResponse(res, 200, true, "Get all notification successfully", result);
     }catch (error) {
         sendResponse(res, 500, false, error.message);
@@ -39,7 +39,7 @@ const getAllNotification = async (req, res) => {
 
 const getAllDeliveryLogs = async (req, res) => {
     try {
-        let result = await notifyService.getAllDeliveryLogs(req.query);
+        let result = await notifyService.getAllDeliveryLogs(req.validateQuery || req.query);
         sendResponse(res, 200, true, "Get all delivery logs successfully", result);
     }catch (error) {
         sendResponse(res, 500, false, error.message);
@@ -66,11 +66,21 @@ const getState = async (req, res) => {
 
 }
 
+const getDashboardStats = async (req, res) => {
+    try {
+        const result = await notifyService.getDashboardStats(req.query);
+        sendResponse(res, 200, true, "Get dashboard statistics successfully", result);
+    } catch (error) {
+        sendResponse(res, 400, false, error.message);
+    }
+};
+
 module.exports = {
     createNotification,
     updateNotification,
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,
-    getState
+    getState,
+    getDashboardStats
 }
