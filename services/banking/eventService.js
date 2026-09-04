@@ -4,6 +4,7 @@ const { enqueueNotification } = require("../notificationQueueService");
 const notificationModel = require("../../models/admin/notificationModel");
 const templateModel = require("../../models/admin/templateModel");
 const authModel = require("../../models/user/authModel");
+const { emitNotification } = require("../../configs/socked");
 
 const processTransactionEvent = async (data) => {
     const {
@@ -102,6 +103,7 @@ const processTransactionEvent = async (data) => {
     };
 
     await eventModel.createEventNotification(notification);
+    emitNotification(global.appIo, user_id, notification);
     await enqueueNotification(notification);
     await notificationModel.updateStatus(notification.notification_id, "QUEUED");
 
@@ -179,6 +181,7 @@ const getOptTemplate = async ({
             : { otp_code, expires_in_minutes }
     };
 
+    emitNotification(global.appIo, user_id, queuedNotification);
     await enqueueNotification(queuedNotification);
     await notificationModel.updateStatus(notification.notification_id, 'QUEUED');
 
