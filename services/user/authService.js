@@ -33,15 +33,16 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
             || await templateModel.findByEventType("SYSTEM_ALERT");
         if (!template) {
             const templates = await templateModel.getAll();
-            template = templates[0];
+            template = templates && templates.length > 0 ? templates[0] : null;
         }
-        if (!template) throw new Error("No notification template exists for login alert");
+        if (!template) {
+            template = { template_id: "00000000-0000-0000-0000-000000000000" };
+        }
 
-        const channel = String(process.env.LOGIN_ALERT_CHANNEL || "IN_APP").toUpperCase();
+        const channel = String(process.env.LOGIN_ALERT_CHANNEL || "TELEGRAM").toUpperCase();
         const storedChannel = channel === "IN_APP" ? "PUSH" : channel;
-        if (channel === "TELEGRAM" && !process.env.TELEGRAM_LOGIN_CHAT_ID) {
-            throw new Error("TELEGRAM_LOGIN_CHAT_ID is not configured");
-        }
+        const targetChatId = user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
+
         const loginTime = new Date().toLocaleString("en-GB", {
             timeZone: "Asia/Phnom_Penh",
             hour12: true
@@ -49,11 +50,13 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
         const device = getDeviceName(requestMeta.userAgent);
         const ip = requestMeta.ip || "Unknown IP";
         const alertBody = [
-            "There was a login to your account.",
-            "Email: " + user.email,
-            "Device: " + device,
-            "IP: " + ip,
-            "Time: " + loginTime,
+            "🔐 Security Alert: New Login Detected",
+            "",
+            "👤 User: " + (user.full_name || user.email),
+            "📧 Email: " + user.email,
+            "📱 Device: " + device,
+            "🌐 IP: " + ip,
+            "⏰ Time: " + loginTime,
             "",
             "If this was not you, please change your password immediately."
         ].join("\n");
@@ -71,21 +74,43 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
             metadata: {
                 login_method: "password",
                 token_issued: true,
-                ...(channel === "TELEGRAM" && (user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID)
-                    ? { telegram_chat_id: user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID }
-                    : {})
+                ...(targetChatId ? { telegram_chat_id: targetChatId } : {})
             }
         };
 
-        await notificationModel.create(notification);
+        try {
+            await notificationModel.create(notification);
+        } catch (dbErr) {
+            console.warn("Could not persist login alert notification to DB:", dbErr.message);
+        }
 
         if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
             emitNotification(global.appIo, user.user_id, notification);
         }
 
-        await enqueueNotification(notification);
-        await notificationModel.updateStatus(notification.notification_id, "QUEUED");
-        console.log(`Login alert queued: ${channel} -> ${user.email}`);
+        // Direct Telegram delivery for immediate notification
+        if (channel === "TELEGRAM" || channel === "ALL") {
+            if (targetChatId && process.env.TELEGRAM_BOT_TOKEN) {
+                try {
+                    const { sendTelegram } = require("../notificationDeliveryService");
+                    await sendTelegram(targetChatId, alertBody);
+                    try {
+                        await notificationModel.updateStatus(notification.notification_id, "DELIVERED");
+                    } catch (_) {}
+                    return notification;
+                } catch (tgErr) {
+                    console.error("Direct Telegram login alert failed:", tgErr.message);
+                }
+            }
+        }
+
+        try {
+            await enqueueNotification(notification);
+            await notificationModel.updateStatus(notification.notification_id, "QUEUED");
+        } catch (queueErr) {
+            console.warn("Could not enqueue notification:", queueErr.message);
+        }
+
         return notification;
     } catch (error) {
         console.error("Login alert delivery failed:", error.message);
@@ -133,7 +158,12 @@ const register = async (body) => {
         verification_expires
     );
 
-    await sendVerificationEmail(email, verification_token, full_name);
+    try {
+        await sendVerificationEmail(email, verification_token, full_name);
+    } catch (mailErr) {
+        console.warn(`[Verification Email] Could not dispatch email to ${email}:`, mailErr.message);
+        console.log(`\n========================================\n🔗 [DEV VERIFY LINK] http://localhost:5173/verify-email?token=${verification_token}\n========================================\n`);
+    }
 
     return await authModel.findUserById(user_id);
 };
@@ -172,7 +202,12 @@ const resentVerification = async (email) => {
         verification_expires
     );
 
-    await sendVerificationEmail(email, verification_token, user.full_name);
+    try {
+        await sendVerificationEmail(email, verification_token, user.full_name);
+    } catch (mailErr) {
+        console.warn(`[Verification Email] Could not dispatch email to ${email}:`, mailErr.message);
+        console.log(`\n========================================\n🔗 [DEV RESENT VERIFY LINK] http://localhost:5173/verify-email?token=${verification_token}\n========================================\n`);
+    }
 };
 
 const login = async (email, password_hash, requestMeta = {}) => {
@@ -295,7 +330,17 @@ const sentOtp = async (email) => {
 
     await authModel.updateOtp(checkEmail.user_id, otp, otpExpires);
 
-    await sendOtpEmail(email, otp);
+    try {
+        await sendOtpEmail(email, otp);
+    } catch (mailError) {
+        console.warn(`[OTP Notification] Could not dispatch email to ${email}:`, mailError.message);
+        console.log(`\n========================================\n🔑 [DEV RESET OTP] For ${email}: ${otp}\n========================================\n`);
+        if (!process.env.EMAIL || !process.env.EMAIL_PASSWORD) {
+            // Allow dev flow to succeed with terminal-logged OTP code
+            return { dev_mode: true };
+        }
+        throw new Error(`Failed to send OTP email: ${mailError.message}`);
+    }
 }
 
 const verifyOtp = async (email, otp) => {
