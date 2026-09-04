@@ -1,6 +1,6 @@
 const transporter = require('../configs/mailler');
 // The From address must match the Gmail account used by the SMTP transporter.
-const senderAddress = process.env.EMAIL;
+const senderAddress = process.env.MAIL_USER || process.env.EMAIL || 'vannsengmey748@gmail.com';
 
 const escapeHtml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;')
