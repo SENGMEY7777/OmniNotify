@@ -263,15 +263,15 @@ const getLogStats = async () => {
 
 const getChannelStats = async () => {
     const [rows] = await pool.query(
-        `SELECT CASE WHEN channel = 'IN_APP' THEN 'PUSH' ELSE channel END AS channel,
+        `SELECT CASE WHEN channel = 'IN_APP' THEN 'IN-APP' ELSE channel END AS channel,
                 COUNT(*) AS count
            FROM notifications
           WHERE deleted_at IS NULL
-            AND channel IN ('IN_APP', 'PUSH', 'EMAIL', 'TELEGRAM')
-          GROUP BY CASE WHEN channel = 'IN_APP' THEN 'PUSH' ELSE channel END`
+            AND channel IN ('IN_APP', 'IN-APP', 'PUSH', 'EMAIL', 'TELEGRAM', 'SMS')
+          GROUP BY CASE WHEN channel = 'IN_APP' THEN 'IN-APP' ELSE channel END`
     );
 
-    const order = ["PUSH", "EMAIL", "TELEGRAM"];
+    const order = ["PUSH", "EMAIL", "TELEGRAM", "SMS", "IN-APP"];
     const counts = Object.fromEntries(rows.map((row) => [row.channel, Number(row.count)]));
     const total = order.reduce((sum, channel) => sum + (counts[channel] || 0), 0);
 
@@ -305,14 +305,14 @@ const getDashboardStats = async ({ from, to }) => {
     );
 
     const [activity] = await pool.query(
-        `SELECT DATE_FORMAT(DATE(created_at), '%Y-%m-%d') AS date,
+        `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date,
                 COUNT(*) AS total,
                 SUM(status IN ('DELIVERED', 'READ')) AS delivered,
                 SUM(status IN ('PENDING', 'QUEUED')) AS pending,
                 SUM(status = 'FAILED') AS failed
            FROM notifications
           ${baseWhere}
-          GROUP BY DATE(created_at)
+          GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
           ORDER BY date ASC`,
         params
     );
