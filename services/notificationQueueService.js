@@ -21,7 +21,7 @@ const enqueueNotification = (notification) => queue.add(
     {
         jobId: notification.notification_id,
         delay: ["SMS", "ALL"].includes(String(notification.channel || "").toUpperCase())
-            ? Number(process.env.SMS_DELAY_MS || 5000)
+            ? Number(process.env.SMS_DELAY_MS || 1000)
             : 0,
     }
 );
