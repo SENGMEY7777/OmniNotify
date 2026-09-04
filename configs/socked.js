@@ -57,11 +57,9 @@ const setupSocked = (httpServer) => {
 const userRoom = (userId) => `user-${userId}`;
 
 const emitNotification = (io, userId, notification) => {
-    if (io && userId) {
-        io.to(userRoom(userId)).emit("new_notification", notification);
-        // Backward-compatible event name for clients using the original listener.
-        io.to(userRoom(userId)).emit("notification", notification);
-    }
+    if (!io) return;
+    // Broadcast notification once to all connected clients
+    io.emit("notification", notification);
 };
 
 module.exports = setupSocked;
