@@ -47,11 +47,19 @@ const deliverNotification = async (notification) => {
     }
 
     if (channel === "TELEGRAM" || channel === "ALL") {
-        const chatId = notification.metadata?.telegram_chat_id;
-        await sendTelegram(
-            chatId,
-            `${notification.title}\n\n${notification.body}`
-        );
+        let metadata = notification.metadata;
+        if (typeof metadata === "string") {
+            try { metadata = JSON.parse(metadata); } catch(e) {}
+        }
+        const chatId = metadata?.telegram_chat_id || user?.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
+        if (chatId) {
+            await sendTelegram(
+                chatId,
+                `${notification.title}\n\n${notification.body}`
+            );
+        } else {
+            console.warn("Telegram notification skipped: no chat_id found.");
+        }
     }
 
     if (channel === "SMS" || channel === "ALL") {
