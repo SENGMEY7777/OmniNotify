@@ -6,10 +6,7 @@ const { enqueueNotification } = require("../../services/notificationQueueService
 const createNotification = async (req, res) => {
     try {
         const result = await notifyService.createNotification(req.validateBody || req.body || {});
-        const channel = String(result.channel || "IN_APP").toUpperCase();
-        if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
-            emitNotification(req.app.get("io"), result.user_id, result);
-        }
+        emitNotification(req.app.get("io") || global.appIo, result.user_id, result);
         await enqueueNotification(result);
         await notifyService.markQueued(result.notification_id);
         const response = notifyService.sanitizeNotification({ ...result, status: "QUEUED" });
