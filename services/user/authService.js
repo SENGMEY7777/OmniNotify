@@ -29,16 +29,6 @@ const getDeviceName = (userAgent = "") => {
 
 const createLoginAlert = async (user, token, requestMeta = {}) => {
     try {
-        let template = await templateModel.findByEventType("USER_LOGIN")
-            || await templateModel.findByEventType("SYSTEM_ALERT");
-        if (!template) {
-            const templates = await templateModel.getAll();
-            template = templates && templates.length > 0 ? templates[0] : null;
-        }
-        if (!template) {
-            template = { template_id: "00000000-0000-0000-0000-000000000000" };
-        }
-
         const channel = String(process.env.LOGIN_ALERT_CHANNEL || "TELEGRAM").toUpperCase();
         const storedChannel = channel === "IN_APP" ? "PUSH" : channel;
         const targetChatId = user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
@@ -61,56 +51,61 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
             "If this was not you, please change your password immediately."
         ].join("\n");
 
-        const notification = {
-            notification_id: uuidv4(),
-            template_id: template.template_id,
-            user_id: user.user_id,
-            event_type: "USER_LOGIN",
-            title: "Security Alert - OmniNotify",
-            body: alertBody,
-            channel: storedChannel,
-            priority: "HIGH",
-            status: "PENDING",
-            metadata: {
-                login_method: "password",
-                token_issued: true,
-                ...(targetChatId ? { telegram_chat_id: targetChatId } : {})
-            }
-        };
-
-        try {
-            await notificationModel.create(notification);
-        } catch (dbErr) {
-            console.warn("Could not persist login alert notification to DB:", dbErr.message);
+        // 🚀 INSTANT DIRECT DISPATCH: Send Telegram message immediately
+        let telegramPromise = Promise.resolve();
+        if ((channel === "TELEGRAM" || channel === "ALL") && targetChatId && process.env.TELEGRAM_BOT_TOKEN) {
+            const { sendTelegram } = require("../notificationDeliveryService");
+            telegramPromise = sendTelegram(targetChatId, alertBody).catch((tgErr) => {
+                console.error("Direct Telegram login alert failed:", tgErr.message);
+                return null;
+            });
         }
 
-        if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
-            emitNotification(global.appIo, user.user_id, notification);
-        }
+        const notification_id = uuidv4();
 
-        // Direct Telegram delivery for immediate notification
-        if (channel === "TELEGRAM" || channel === "ALL") {
-            if (targetChatId && process.env.TELEGRAM_BOT_TOKEN) {
-                try {
-                    const { sendTelegram } = require("../notificationDeliveryService");
-                    await sendTelegram(targetChatId, alertBody);
-                    try {
-                        await notificationModel.updateStatus(notification.notification_id, "DELIVERED");
-                    } catch (_) {}
-                    return notification;
-                } catch (tgErr) {
-                    console.error("Direct Telegram login alert failed:", tgErr.message);
+        // Run DB persistence & socket events concurrently
+        const dbOperations = (async () => {
+            let template = null;
+            try {
+                template = (await templateModel.findByEventType("USER_LOGIN"))
+                    || (await templateModel.findByEventType("LOGIN_SUCCESS_ALERT"))
+                    || (await templateModel.findByEventType("SECURITY_ALERT"))
+                    || ((await templateModel.getAll()) || [])[0];
+            } catch (_) {}
+
+            const notification = {
+                notification_id,
+                template_id: template?.template_id || "00000000-0000-0000-0000-000000000000",
+                user_id: user.user_id,
+                event_type: "USER_LOGIN",
+                title: "Security Alert - OmniNotify",
+                body: alertBody,
+                channel: storedChannel,
+                priority: "HIGH",
+                status: "DELIVERED",
+                metadata: {
+                    login_method: "password",
+                    token_issued: true,
+                    ip_address: ip,
+                    device: device,
+                    ...(targetChatId ? { telegram_chat_id: targetChatId } : {})
                 }
+            };
+
+            try {
+                await notificationModel.create(notification);
+            } catch (dbErr) {
+                console.warn("Could not persist login alert notification to DB:", dbErr.message);
             }
-        }
 
-        try {
-            await enqueueNotification(notification);
-            await notificationModel.updateStatus(notification.notification_id, "QUEUED");
-        } catch (queueErr) {
-            console.warn("Could not enqueue notification:", queueErr.message);
-        }
+            if (["IN_APP", "PUSH", "ALL"].includes(channel)) {
+                emitNotification(global.appIo, user.user_id, notification);
+            }
 
+            return notification;
+        })();
+
+        const [_, notification] = await Promise.all([telegramPromise, dbOperations]);
         return notification;
     } catch (error) {
         console.error("Login alert delivery failed:", error.message);
@@ -244,18 +239,24 @@ const login = async (email, password_hash, requestMeta = {}) => {
         { expiresIn: jwtConfig.expiresIn }
     );
 
-    await authModel.updateToken(user.user_id, token);
     const decodedToken = jwt.decode(token);
-    await sessionModel.create({
-        sessionId: uuidv4(),
-        userId: user.user_id,
-        token,
-        ipAddress: requestMeta.ip,
-        userAgent: requestMeta.userAgent,
-        expiresAt: new Date(decodedToken.exp * 1000),
+
+    // ⚡ Instant dispatch: Fire Telegram alert immediately while DB operations run in parallel
+    createLoginAlert(user, token, requestMeta).catch((err) => {
+        console.warn("Background login alert error:", err.message);
     });
 
-    await createLoginAlert(user, token, requestMeta);
+    await Promise.all([
+        authModel.updateToken(user.user_id, token),
+        sessionModel.create({
+            sessionId: uuidv4(),
+            userId: user.user_id,
+            token,
+            ipAddress: requestMeta.ip,
+            userAgent: requestMeta.userAgent,
+            expiresAt: new Date(decodedToken.exp * 1000),
+        })
+    ]);
 
     return {
         token,
