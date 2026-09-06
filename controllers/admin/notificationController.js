@@ -1,4 +1,5 @@
 const notifyService = require("../../services/admin/notificationService");
+const auditService = require("../../services/admin/auditService");
 const sendResponse = require("../../utils/responeHelper");
 const { emitNotification } = require("../../configs/socked");
 const { enqueueNotification } = require("../../services/notificationQueueService");
@@ -10,6 +11,17 @@ const createNotification = async (req, res) => {
         await enqueueNotification(result);
         await notifyService.markQueued(result.notification_id);
         const response = notifyService.sanitizeNotification({ ...result, status: "QUEUED" });
+
+        await auditService.writeAuditLog({
+            user_id: req.user?.id,
+            action: "NOTIFICATION_CREATE",
+            entity_type: "NOTIFICATION",
+            entity_id: result.notification_id,
+            new_value: response,
+            ip_address: req.ip,
+            user_agent: req.get("user-agent")
+        });
+
         sendResponse(res, 201, true, "Notification queued successfully", response);
     } catch (error) {
         sendResponse(res, 400, false, error.message);
@@ -19,9 +31,63 @@ const createNotification = async (req, res) => {
 const updateNotification = async (req, res) => {
     try {
         const result = await notifyService.updateNotification(req.params.id, req.body || {});
+
+        await auditService.writeAuditLog({
+            user_id: req.user?.id,
+            action: "NOTIFICATION_UPDATE",
+            entity_type: "NOTIFICATION",
+            entity_id: req.params.id,
+            new_value: req.body,
+            ip_address: req.ip,
+            user_agent: req.get("user-agent")
+        });
+
         sendResponse(res, 200, true, "Notification updated successfully", result);
     } catch (error) {
         sendResponse(res, 400, false, error.message);
+    }
+};
+
+const removeNotification = async (req, res) => {
+    try {
+        const result = await notifyService.softDeleteNotification(req.params.id);
+
+        await auditService.writeAuditLog({
+            user_id: req.user?.id,
+            action: "NOTIFICATION_SOFT_DELETE",
+            entity_type: "NOTIFICATION",
+            entity_id: req.params.id,
+            old_value: result.previous_data,
+            ip_address: req.ip,
+            user_agent: req.get("user-agent")
+        });
+
+        sendResponse(res, 200, true, "Notification archived successfully", result);
+    } catch (error) {
+        const status = error.statusCode || 400;
+        sendResponse(res, status, false, error.message);
+    }
+};
+
+const cancelNotification = async (req, res) => {
+    try {
+        const result = await notifyService.cancelNotification(req.params.id);
+
+        await auditService.writeAuditLog({
+            user_id: req.user?.id,
+            action: "NOTIFICATION_CANCEL",
+            entity_type: "NOTIFICATION",
+            entity_id: req.params.id,
+            old_value: { status: result.previous_status },
+            new_value: { status: "CANCELLED" },
+            ip_address: req.ip,
+            user_agent: req.get("user-agent")
+        });
+
+        sendResponse(res, 200, true, "Pending notification cancelled successfully", result);
+    } catch (error) {
+        const status = error.statusCode || 400;
+        sendResponse(res, status, false, error.message);
     }
 };
 
@@ -75,6 +141,8 @@ const getDashboardStats = async (req, res) => {
 module.exports = {
     createNotification,
     updateNotification,
+    removeNotification,
+    cancelNotification,
     getAllNotification,
     getAllDeliveryLogs,
     getNotificationById,
