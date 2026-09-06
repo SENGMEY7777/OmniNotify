@@ -3,11 +3,24 @@ require('dotenv').config();
 const http = require('http');
 const setupSocked = require('./configs/socked');
 const { bootTelegramBot } = require('./configs/telegram');
+const compression = require('compression');
 const cors = require('cors');
 
 const app = express();
 
 const port = process.env.PORT || 3000;
+
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.headers['x-no-compression']) {
+      return false;
+    }
+
+    return compression.filter(req, res);
+  },
+}));
+
 app.use(express.json({ limit: '1mb' }));
 const httpServer = http.createServer(app);
 
@@ -65,6 +78,15 @@ app.set('io', io);
 global.appIo = io;
 
 const startServer = async () => {
+  const pool = require('./configs/db');
+  try {
+    await pool.query("ALTER TABLE notifications MODIFY COLUMN status VARCHAR(32) NOT NULL DEFAULT 'PENDING'");
+  } catch (_) {
+    try {
+      await pool.query("ALTER TABLE notifications MODIFY COLUMN status ENUM('PENDING', 'QUEUED', 'DELIVERED', 'FAILED', 'READ', 'CANCELLED') NOT NULL DEFAULT 'PENDING'");
+    } catch (_) {}
+  }
+
   let telegramBot = null;
   try {
     telegramBot = await bootTelegramBot();
