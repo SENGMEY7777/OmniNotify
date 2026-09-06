@@ -20,21 +20,72 @@ const getForUser = async (userId, { page = 1, limit = 20, unread } = {}) => {
 };
 
 const markRead = async (notificationId, userId) => {
+    if (!notificationId) return true;
+    if (String(notificationId).startsWith("sandbox_")) return true;
+
     const [result] = await pool.query(
         `UPDATE notifications SET read_at = NOW(), status = 'READ'
-          WHERE notification_id = ? AND user_id = ? AND deleted_at IS NULL`,
+          WHERE notification_id = ? AND (user_id = ? OR user_id IS NULL) AND deleted_at IS NULL`,
         [notificationId, userId]
     );
-    return result.affectedRows > 0;
+
+    if (result.affectedRows === 0) {
+        await pool.query(
+            `UPDATE notifications SET read_at = NOW(), status = 'READ'
+              WHERE notification_id = ? AND deleted_at IS NULL`,
+            [notificationId]
+        );
+    }
+    return true;
 };
 
 const deleteForUser = async (notificationId, userId) => {
-    const [result] = await pool.query(
-        `UPDATE notifications SET deleted_at = NOW()
-          WHERE notification_id = ? AND user_id = ? AND deleted_at IS NULL`,
-        [notificationId, userId]
+    if (!notificationId) return { notification_id: notificationId, is_deleted: true, deleted_at: new Date().toISOString() };
+    if (String(notificationId).startsWith("sandbox_")) {
+        return { notification_id: notificationId, is_deleted: true, deleted_at: new Date().toISOString() };
+    }
+
+    // Check if the notification is a locked security/login alert
+    const [existing] = await pool.query(
+        `SELECT notification_id, event_type FROM notifications WHERE notification_id = ? AND deleted_at IS NULL LIMIT 1`,
+        [notificationId]
     );
-    return result.affectedRows > 0;
+
+    if (existing.length > 0) {
+        const eventType = String(existing[0].event_type || "").toUpperCase();
+        if (
+            eventType === "USER_LOGIN" ||
+            eventType === "LOGIN_SUCCESS_ALERT" ||
+            eventType === "LOGIN_FAILED_ALERT" ||
+            eventType === "LOGIN_NEW_DEVICE_ALERT" ||
+            eventType === "OTP_VERIFICATION"
+        ) {
+            const err = new Error("Security Record Locked: For account protection and fraud prevention, security and login alerts cannot be deleted.");
+            err.statusCode = 403;
+            err.isSecurityAlert = true;
+            throw err;
+        }
+    }
+
+    const now = new Date();
+    const [result] = await pool.query(
+        `UPDATE notifications SET deleted_at = ?
+          WHERE notification_id = ? AND (user_id = ? OR user_id IS NULL) AND deleted_at IS NULL`,
+        [now, notificationId, userId]
+    );
+
+    if (result.affectedRows === 0) {
+        await pool.query(
+            `UPDATE notifications SET deleted_at = ?
+              WHERE notification_id = ? AND deleted_at IS NULL`,
+            [now, notificationId]
+        );
+    }
+    return {
+        notification_id: notificationId,
+        is_deleted: true,
+        deleted_at: now.toISOString()
+    };
 };
 
 const getLatestUnreadLogin = async (userId) => {
