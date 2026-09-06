@@ -51,7 +51,6 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
             "If this was not you, please change your password immediately."
         ].join("\n");
 
-        // 🚀 INSTANT DIRECT DISPATCH: Send Telegram message immediately
         let telegramPromise = Promise.resolve();
         if ((channel === "TELEGRAM" || channel === "ALL") && targetChatId && process.env.TELEGRAM_BOT_TOKEN) {
             const { sendTelegram } = require("../notificationDeliveryService");
@@ -63,7 +62,6 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
 
         const notification_id = uuidv4();
 
-        // Run DB persistence & socket events concurrently
         const dbOperations = (async () => {
             let template = null;
             try {
