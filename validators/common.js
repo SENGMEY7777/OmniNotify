@@ -44,7 +44,7 @@ const dateQuery = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, hel
 const notificationQuerySchema = Joi.object({
   page: Joi.number().integer().min(1).max(100000).default(1),
   limit: Joi.number().integer().min(1).max(100).default(20),
-  status: Joi.string().trim().uppercase().valid("PENDING", "QUEUED", "DELIVERED", "FAILED", "READ"),
+  status: Joi.string().trim().uppercase().valid("PENDING", "QUEUED", "DELIVERED", "FAILED", "READ", "CANCELLED"),
   channel: Joi.string().trim().uppercase().valid(...channels),
   priority: Joi.string().trim().uppercase().valid(...priorities),
   event_type: Joi.string().trim().uppercase().valid(...eventTypes),
