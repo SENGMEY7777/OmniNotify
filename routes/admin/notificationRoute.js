@@ -16,6 +16,8 @@ const notification = require("../../controllers/admin/notificationController");
 const isAdmin = [isLogin, requireRole("admin")];
 router.post("/", ...isAdmin, validate(notificationSchema), notification.createNotification);
 router.put("/:id", ...isAdmin, validate(idParamsSchema, "params"), validate(notificationUpdateSchema), notification.updateNotification);
+router.delete("/:id", ...isAdmin, validate(idParamsSchema, "params"), notification.removeNotification);
+router.post("/:id/cancel", ...isAdmin, validate(idParamsSchema, "params"), notification.cancelNotification);
 router.get("/", ...isAdmin, validate(notificationQuerySchema, "query"), notification.getAllNotification);
 
 router.get("/stats", ...isAdmin, notification.getState);
