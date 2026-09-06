@@ -42,11 +42,15 @@ const login = async (req, res) => {
             ip: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress,
             userAgent: req.headers["user-agent"] || "Unknown"
         });
-        await auditService.writeAuditLog({
-            user_id: result.user.user_id, action: "LOGIN_SUCCESS", entity_type: "USER",
-            entity_id: result.user.user_id, ip_address: req.ip, user_agent: req.get("user-agent")
-        });
         sendResponse(res, 200, true, "Login successfully", result);
+
+        // Record audit log in background
+        setImmediate(() => {
+            auditService.writeAuditLog({
+                user_id: result.user.user_id, action: "LOGIN_SUCCESS", entity_type: "USER",
+                entity_id: result.user.user_id, ip_address: req.ip, user_agent: req.get("user-agent")
+            }).catch(() => {});
+        });
     } catch (error) {
         sendResponse(res, 401, false, error.message);
     }
