@@ -7,6 +7,7 @@ const { pageQuerySchema, idParamsSchema } = require("../../validators/common");
 const { preferencesSchema } = require("../../validators/userNotificationValidator");
 
 router.get("/notifications", isLogin, requireRole("user"), validate(pageQuerySchema, "query"), notificationController.getNotifications);
+router.post("/notifications/simulate", isLogin, notificationController.simulate);
 router.patch("/notifications/:id/read", isLogin, requireRole("user"), validate(idParamsSchema, "params"), notificationController.markAsRead);
 router.delete("/notifications/:id", isLogin, requireRole("user"), validate(idParamsSchema, "params"), notificationController.remove);
 router.get("/preferences", isLogin, requireRole("user"), notificationController.preferences);
