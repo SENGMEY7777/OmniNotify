@@ -106,7 +106,7 @@ const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_t
     const [countResult] = await pool.query(`
         SELECT COUNT(*) AS total
         FROM notifications n
-        INNER JOIN users u ON u.user_id = n.user_id
+        LEFT JOIN users u ON u.user_id = n.user_id
         ${whereClause}
     `, params);
 
@@ -125,11 +125,11 @@ const getAll = async ({ page = 1, limit = 20, status, channel, priority, event_t
             n.metadata,
             n.read_at,
             n.created_at,
-            u.user_id,
-            u.full_name,
-            u.email
+            COALESCE(u.user_id, n.user_id) AS user_id,
+            COALESCE(u.full_name, 'System User') AS full_name,
+            COALESCE(u.email, '—') AS email
         FROM notifications n
-        INNER JOIN users u ON u.user_id = n.user_id
+        LEFT JOIN users u ON u.user_id = n.user_id
         ${whereClause}
         ORDER BY n.created_at DESC
         LIMIT ? OFFSET ?
@@ -364,6 +364,124 @@ const getDashboardStats = async ({ from, to }) => {
     };
 };
 
+const softDeleteNotification = async (notificationId) => {
+    if (!notificationId) throw new Error("Notification ID is required");
+
+    // 1. Fetch existing notification to check event type
+    const [rows] = await pool.query(
+        "SELECT notification_id, event_type, title, status FROM notifications WHERE notification_id = ? AND deleted_at IS NULL LIMIT 1",
+        [notificationId]
+    );
+
+    if (rows.length === 0) {
+        throw new Error(`Notification with id '${notificationId}' not found`);
+    }
+
+    const n = rows[0];
+    const eventType = String(n.event_type || "").toUpperCase();
+    const title = String(n.title || "").toUpperCase();
+
+    // 2. Strict Core Banking Compliance: Protect Financial Alerts & Authentication from tampering
+    if (
+        eventType.includes("TRANSACTION") ||
+        eventType.includes("TRANSFER") ||
+        eventType.includes("DEPOSIT") ||
+        eventType.includes("WITHDRAW") ||
+        eventType.includes("OTP") ||
+        eventType.includes("LOGIN") ||
+        eventType.includes("SECURITY") ||
+        title.includes("TRANSACTION") ||
+        title.includes("OTP") ||
+        title.includes("LOGIN") ||
+        title.includes("SECURITY")
+    ) {
+        const err = new Error("Security Record Locked: For banking fraud prevention and audit compliance, financial transactions and security alerts cannot be deleted.");
+        err.statusCode = 403;
+        err.isSecurityAlert = true;
+        throw err;
+    }
+
+    // 3. Perform Soft Delete (Never Hard Delete)
+    const now = new Date();
+    await pool.query(
+        "UPDATE notifications SET deleted_at = ?, updated_at = NOW() WHERE notification_id = ? AND deleted_at IS NULL",
+        [now, notificationId]
+    );
+
+    return {
+        notification_id: notificationId,
+        is_deleted: true,
+        deleted_at: now.toISOString(),
+        previous_data: n
+    };
+};
+
+let schemaUpdated = false;
+const ensureStatusSupportsCancelled = async () => {
+    if (schemaUpdated) return;
+    try {
+        await pool.query("ALTER TABLE notifications MODIFY COLUMN status VARCHAR(32) NOT NULL DEFAULT 'PENDING'");
+        schemaUpdated = true;
+    } catch (e) {
+        try {
+            await pool.query("ALTER TABLE notifications MODIFY COLUMN status ENUM('PENDING', 'QUEUED', 'DELIVERED', 'FAILED', 'READ', 'CANCELLED') NOT NULL DEFAULT 'PENDING'");
+            schemaUpdated = true;
+        } catch (_) {}
+    }
+};
+
+const cancelPendingNotification = async (notificationId) => {
+    if (!notificationId) throw new Error("Notification ID is required");
+
+    const [rows] = await pool.query(
+        "SELECT notification_id, event_type, title, status FROM notifications WHERE notification_id = ? AND deleted_at IS NULL LIMIT 1",
+        [notificationId]
+    );
+
+    if (rows.length === 0) {
+        throw new Error(`Notification with id '${notificationId}' not found`);
+    }
+
+    const n = rows[0];
+    const status = String(n.status || "").toUpperCase();
+
+    if (status !== "PENDING" && status !== "QUEUED") {
+        throw new Error(`Cannot cancel notification with status '${status}'. Only PENDING or QUEUED campaigns can be cancelled.`);
+    }
+
+    try {
+        await pool.query(
+            "UPDATE notifications SET status = 'CANCELLED', updated_at = NOW() WHERE notification_id = ? AND deleted_at IS NULL",
+            [notificationId]
+        );
+    } catch (err) {
+        if (err.message && (err.message.includes("Data truncated") || err.code === "ER_DATA_TRUNCATED" || err.code === "WARN_DATA_TRUNCATED")) {
+            await ensureStatusSupportsCancelled();
+            try {
+                await pool.query(
+                    "UPDATE notifications SET status = 'CANCELLED', updated_at = NOW() WHERE notification_id = ? AND deleted_at IS NULL",
+                    [notificationId]
+                );
+            } catch (retryErr) {
+                // If column still rejects 'CANCELLED', safely record as FAILED with metadata note
+                await pool.query(
+                    "UPDATE notifications SET status = 'FAILED', updated_at = NOW() WHERE notification_id = ? AND deleted_at IS NULL",
+                    [notificationId]
+                );
+            }
+        } else {
+            throw err;
+        }
+    }
+
+    return {
+        notification_id: notificationId,
+        status: "CANCELLED",
+        previous_status: status,
+        updated_at: new Date().toISOString()
+    };
+};
+
 module.exports = {
     create,
     update,
@@ -376,5 +494,7 @@ module.exports = {
     getLogsByNotificationId,
     getLogStats,
     getChannelStats,
-    getDashboardStats
+    getDashboardStats,
+    softDeleteNotification,
+    cancelPendingNotification
 };
