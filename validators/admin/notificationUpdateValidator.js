@@ -7,6 +7,6 @@ module.exports = Joi.object({
   body: Joi.string().trim().min(1).max(5000),
   channel: Joi.string().trim().uppercase().valid(...channels),
   priority: Joi.string().trim().uppercase().valid(...priorities),
-  status: Joi.string().trim().uppercase().valid("PENDING", "QUEUED", "DELIVERED", "FAILED", "READ"),
+  status: Joi.string().trim().uppercase().valid("PENDING", "QUEUED", "DELIVERED", "FAILED", "READ", "CANCELLED"),
   metadata: Joi.object().max(20).unknown(false),
 }).min(1).unknown(false);
