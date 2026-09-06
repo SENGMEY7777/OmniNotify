@@ -5,10 +5,46 @@ const setupSocked = require('./configs/socked');
 const { bootTelegramBot } = require('./configs/telegram');
 const compression = require('compression');
 const cors = require('cors');
+const { rateLimit } = require('express-rate-limit');
 
 const app = express();
 
 const port = process.env.PORT || 3000;
+
+// CORS must run before rate-limit responses so the frontend can read 429 errors.
+app.use(cors({
+  exposedHeaders: ['Retry-After', 'RateLimit'],
+}));
+
+const apiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests. Please try again later.',
+  },
+});
+
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    success: false,
+    message: 'Too many login attempts. Please try again later.',
+  },
+});
+
+app.use('/api', apiRateLimiter);
+app.post([
+  '/api/auth/admin/login',
+  '/api/auth/user/login',
+  '/api/auth/users/login',
+], loginRateLimiter);
 
 app.use(compression({
   threshold: 1024,
@@ -23,8 +59,6 @@ app.use(compression({
 
 app.use(express.json({ limit: '1mb' }));
 const httpServer = http.createServer(app);
-
-app.use(cors());
 
 
 const authRoutes = require('./routes/admin/authRoute');
