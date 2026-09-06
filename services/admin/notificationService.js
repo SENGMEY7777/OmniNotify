@@ -100,6 +100,14 @@ const getDashboardStats = async (query = {}) => {
     return notifyModel.getDashboardStats({ from: startDate, to: formatDate(toExclusive) });
 };
 
+const softDeleteNotification = async (notificationId) => {
+    return await notifyModel.softDeleteNotification(notificationId);
+};
+
+const cancelNotification = async (notificationId) => {
+    return await notifyModel.cancelPendingNotification(notificationId);
+};
+
 module.exports = {
     createNotification,
     getAllNotification,
@@ -109,5 +117,7 @@ module.exports = {
     updateNotification,
     sanitizeNotification,
     getState,
-    getDashboardStats
+    getDashboardStats,
+    softDeleteNotification,
+    cancelNotification
 }
