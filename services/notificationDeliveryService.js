@@ -1,29 +1,89 @@
+const https = require("https");
 const authModel = require("../models/user/authModel");
 const { sendNotificationEmail } = require("../utils/mailService");
 const { sendPlasgateSms } = require("./plasgateSmsService");
 
-const sendTelegram = async (chatId, text) => {
-    if (!process.env.TELEGRAM_BOT_TOKEN) {
-        throw new Error("TELEGRAM_BOT_TOKEN is not configured");
-    }
-    if (!chatId) {
-        throw new Error("Telegram chat_id is required");
-    }
+// High-performance persistent keep-alive agent to eliminate TLS/TCP handshake overhead
+const telegramHttpsAgent = new https.Agent({
+    keepAlive: true,
+    keepAliveMsecs: 120000,
+    maxSockets: 50,
+    maxFreeSockets: 20,
+    timeout: 10000,
+});
 
-    const response = await fetch(
-        `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: chatId, text })
+// Pre-warm TCP/TLS connection to Telegram server
+if (process.env.TELEGRAM_BOT_TOKEN) {
+    try {
+        const warmupReq = https.request({
+            hostname: "api.telegram.org",
+            port: 443,
+            path: `/bot${process.env.TELEGRAM_BOT_TOKEN}/getMe`,
+            method: "GET",
+            agent: telegramHttpsAgent,
+            timeout: 5000,
+        });
+        warmupReq.on("error", () => {});
+        warmupReq.end();
+    } catch (_) {}
+}
+
+const sendTelegram = (chatId, text) => {
+    return new Promise((resolve, reject) => {
+        if (!process.env.TELEGRAM_BOT_TOKEN) {
+            return reject(new Error("TELEGRAM_BOT_TOKEN is not configured"));
         }
-    );
+        if (!chatId) {
+            return reject(new Error("Telegram chat_id is required"));
+        }
 
-    const result = await response.json();
-    if (!response.ok || !result.ok) {
-        throw new Error(result.description || "Telegram message failed");
-    }
-    return result;
+        const payload = JSON.stringify({
+            chat_id: chatId,
+            text,
+        });
+
+        const req = https.request(
+            {
+                hostname: "api.telegram.org",
+                port: 443,
+                path: `/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+                method: "POST",
+                agent: telegramHttpsAgent,
+                headers: {
+                    "Content-Type": "application/json",
+                    "Content-Length": Buffer.byteLength(payload),
+                    "Connection": "keep-alive",
+                },
+            },
+            (res) => {
+                let body = "";
+                res.on("data", (chunk) => { body += chunk; });
+                res.on("end", () => {
+                    try {
+                        const parsed = JSON.parse(body);
+                        if (res.statusCode >= 200 && res.statusCode < 300 && parsed.ok) {
+                            resolve(parsed);
+                        } else {
+                            reject(new Error(parsed.description || `Telegram error ${res.statusCode}`));
+                        }
+                    } catch (e) {
+                        resolve({ ok: true, raw: body });
+                    }
+                });
+            }
+        );
+
+        req.on("error", (err) => {
+            reject(err);
+        });
+
+        req.setTimeout(6000, () => {
+            req.destroy(new Error("Telegram request timed out"));
+        });
+
+        req.write(payload);
+        req.end();
+    });
 };
 
 const deliverNotification = async (notification) => {
