@@ -17,9 +17,12 @@ const markAsRead = async (req, res) => {
 
 const remove = async (req, res) => {
     try {
-        await service.remove(req.params.id, req.user.id);
-        sendResponse(res, 200, true, "Notification deleted");
-    } catch (error) { sendResponse(res, 404, false, error.message); }
+        const data = await service.remove(req.params.id, req.user.id);
+        sendResponse(res, 200, true, "Notification removed from inbox successfully", data);
+    } catch (error) {
+        const status = error.statusCode || 400;
+        sendResponse(res, status, false, error.message);
+    }
 };
 
 const preferences = async (req, res) => {
@@ -28,7 +31,24 @@ const preferences = async (req, res) => {
             ? await service.getPreferences(req.user.id)
             : await service.updatePreferences(req.user.id, req.body || {});
         sendResponse(res, 200, true, "Preferences updated successfully", data);
-    } catch (error) { sendResponse(res, 500, false, error.message); }
+    } catch (error) {
+        sendResponse(res, 500, false, error.message);
+    }
 };
 
-module.exports = { getNotifications, markAsRead, remove, preferences };
+const simulate = async (req, res) => {
+    try {
+        const data = await service.simulateNotification(req.user.id, req.body || {});
+        sendResponse(res, 200, true, "Simulation notification dispatched successfully", data);
+    } catch (error) {
+        sendResponse(res, 400, false, error.message);
+    }
+};
+
+module.exports = {
+    getNotifications,
+    markAsRead,
+    remove,
+    preferences,
+    simulate
+};
