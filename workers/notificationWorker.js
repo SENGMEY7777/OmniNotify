@@ -1,3 +1,5 @@
+require("dotenv").config();
+
 const { Worker } = require("bullmq");
 const { NOTIFICATION_QUEUE, closeNotificationQueue } = require("../services/notificationQueueService");
 const { createRedisConnection } = require("../configs/redis");
