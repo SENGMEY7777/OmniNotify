@@ -1,16 +1,10 @@
 const notifyModel = require('../../models/admin/notificationModel');
 const templateModel = require('../../models/admin/templateModel');
 const { v4: uuidv4 } = require('uuid');
+const { sanitizeNotificationResponse } = require('../../helpers/maskingHelper');
 
 const sanitizeNotification = (notification) => {
-    if (!notification || typeof notification !== "object") return notification;
-
-    const metadata = notification.metadata && typeof notification.metadata === "object"
-        ? { ...notification.metadata }
-        : {};
-    delete metadata.telegram_chat_id;
-
-    return { ...notification, metadata };
+    return sanitizeNotificationResponse(notification);
 };
 
 const createNotification = async (body) => {
