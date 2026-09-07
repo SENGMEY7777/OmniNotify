@@ -155,7 +155,8 @@ const register = async (body) => {
         await sendVerificationEmail(email, verification_token, full_name);
     } catch (mailErr) {
         console.warn(`[Verification Email] Could not dispatch email to ${email}:`, mailErr.message);
-        console.log(`\n========================================\n🔗 [DEV VERIFY LINK] http://localhost:5173/verify-email?token=${verification_token}\n========================================\n`);
+        const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+        console.log(`\n========================================\n🔗 [DEV VERIFY LINK] ${frontendUrl}/verify-email?token=${encodeURIComponent(verification_token)}\n========================================\n`);
     }
 
     return await authModel.findUserById(user_id);
@@ -199,7 +200,8 @@ const resentVerification = async (email) => {
         await sendVerificationEmail(email, verification_token, user.full_name);
     } catch (mailErr) {
         console.warn(`[Verification Email] Could not dispatch email to ${email}:`, mailErr.message);
-        console.log(`\n========================================\n🔗 [DEV RESENT VERIFY LINK] http://localhost:5173/verify-email?token=${verification_token}\n========================================\n`);
+        const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+        console.log(`\n========================================\n🔗 [DEV RESENT VERIFY LINK] ${frontendUrl}/verify-email?token=${encodeURIComponent(verification_token)}\n========================================\n`);
     }
 };
 
