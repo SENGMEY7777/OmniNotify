@@ -4,8 +4,9 @@ const { auhthenticateService } = require("../../middlewares/serviceAuthMiddlewar
 const eventController = require("../../controllers/banking/eventController");
 const validate = require("../../middlewares/validator");
 const { transactionSchema, otpSchema } = require("../../validators/eventValidator");
+const { coreBankingRateLimiter, recoveryRateLimiter } = require("../../middlewares/rateLimiters");
 
-router.post("/transaction", auhthenticateService, validate(transactionSchema), eventController.createTransaction);
-router.post("/otp", auhthenticateService, validate(otpSchema), eventController.getOptTemplate);
+router.post("/transaction", auhthenticateService, coreBankingRateLimiter, validate(transactionSchema), eventController.createTransaction);
+router.post("/otp", auhthenticateService, recoveryRateLimiter, validate(otpSchema), eventController.getOptTemplate);
 
 module.exports = router;
