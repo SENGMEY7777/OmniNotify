@@ -5,10 +5,28 @@ const notificationModel = require("../../models/admin/notificationModel");
 const templateModel = require("../../models/admin/templateModel");
 const authModel = require("../../models/user/authModel");
 const { emitNotification } = require("../../configs/socked");
+const { findAccountOwner } = require("../../models/banking/accountModel");
+
+const escapeTelegramHtml = (value) => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const getTransactionIcon = (eventType, amount) => {
+    const icons = {
+        TRANSACTION_DEPOSIT: "💵",
+        TRANSACTION_WITHDRAW: "💸",
+        TRANSACTION_TRANSFER: "🔄",
+        PAYMENT_BILL: "🧾",
+        PAYMENT_FAILED: "⚠️",
+    };
+    return icons[String(eventType || "").toUpperCase()] || (amount >= 0 ? "💵" : "🔔");
+};
 
 const processTransactionEvent = async (data) => {
     const {
-        user_id,
+        user_id: requestedUserId,
         template_id,
         amount,
         currency = data.cuurrency || "USD",
@@ -16,21 +34,36 @@ const processTransactionEvent = async (data) => {
         remaining_balance,
         ref_id,
         event_type = "TRANSACTION_DEPOSIT",
-        channel = "PUSH",
+        channel = "TELEGRAM",
         priority = "NORMAL",
         title,
         body,
         metadata = {},
     } = data;
 
-    if (!user_id || !template_id || amount === undefined || amount === null) {
-        throw new Error("user_id, template_id and amount are required");
+    if (amount === undefined || amount === null) {
+        throw new Error("amount is required");
     }
 
-    const template = await templateModel.findTemplateById(template_id);
-    if (!template) {
-        throw new Error(`Template with id '${template_id}' not found`);
+    let user_id = requestedUserId;
+    let accountOwner = null;
+    if (account_number) {
+        accountOwner = await findAccountOwner(account_number);
+        if (!accountOwner) throw new Error("Active account was not found");
+        if (user_id && user_id !== accountOwner.user_id) {
+            throw new Error("Account does not belong to the specified user");
+        }
+        user_id = accountOwner.user_id;
     }
+    if (!user_id) throw new Error("user_id or account_number is required");
+
+    const template = template_id
+        ? await templateModel.findTemplateById(template_id)
+        : await templateModel.findByEventType(event_type);
+    if (!template) {
+        throw new Error(`Template for event '${event_type}' not found`);
+    }
+    const resolvedTemplateId = template.template_id;
 
     const numericAmount = Number(amount);
     if (!Number.isFinite(numericAmount)) {
@@ -52,7 +85,8 @@ const processTransactionEvent = async (data) => {
     const maskedAccount = account_number
         ? `****${String(account_number).slice(-4)}`
         : "Unknown account";
-    const amountSign = numericAmount < 0 ? "-" : "";
+    const accountLast4 = account_number ? maskedAccount.slice(-4) : "----";
+    const amountSign = numericAmount < 0 ? "-" : "+";
     const referenceId = ref_id || `TXN-${Date.now()}`;
     const now = new Date();
     const transactionDate = now.toLocaleDateString("en-GB", {
@@ -68,22 +102,27 @@ const processTransactionEvent = async (data) => {
         timeZone: "Asia/Phnom_Penh",
     }).toLowerCase();
     const transactionTime = `${transactionDate}, ${transactionClock}`;
-    const transactionTitle = title || "🔔 Transaction Alert";
+    const transactionIcon = getTransactionIcon(event_type, numericAmount);
+    const transactionTitle = title || (numericAmount >= 0
+        ? `${transactionIcon} Money Received (${amountSign}${Math.abs(numericAmount).toFixed(2)} ${normalizedCurrency})`
+        : `${transactionIcon} Transaction Alert`);
     const transactionBody = body || [
-        `Amount: ${amountSign}${Math.abs(numericAmount).toFixed(2)} ${normalizedCurrency}`,
-        `Account: ${maskedAccount}`,
-        ...(numericBalance !== undefined
-            ? [`Remaining Balance: ${numericBalance.toFixed(2)} ${normalizedCurrency}`]
-            : []),
-        `Ref ID: ${referenceId}`,
-        `Time: ${transactionTime}`,
+        `${transactionIcon} <b>${numericAmount >= 0 ? "You have received" : "Transaction amount"} ${amountSign}${Math.abs(numericAmount).toFixed(2)} ${normalizedCurrency}</b> into account <b>•••• ${accountLast4}</b> via <b>${escapeTelegramHtml(metadata.source || "Bakong KHQR")}</b>.`,
         "",
-        "If you did not authorize this transaction, please lock your card or contact support immediately.",
+        "<b>Transaction Details:</b>",
+        `• <b>Amount:</b> ${amountSign}${Math.abs(numericAmount).toFixed(2)} ${normalizedCurrency}`,
+        `• <b>To Account:</b> •••• ${accountLast4} (${escapeTelegramHtml(metadata.account_type || "USD Savings")})`,
+        `• <b>From:</b> ${escapeTelegramHtml(metadata.from || "Transfer / KHQR Payment")}`,
+        `• <b>Fee:</b> ${Number(metadata.fee || 0).toFixed(2)} ${normalizedCurrency}`,
+        `• <b>Date & Time:</b> ${transactionTime}`,
+        `• <b>Txn ID:</b> <code>${escapeTelegramHtml(referenceId)}</code>`,
+        "",
+        "Thank you for banking with <b>OmniNotify Bank</b>!",
     ].join("\n");
 
     const notification = {
         notification_id: uuidv4(),
-        template_id,
+        template_id: resolvedTemplateId,
         user_id,
         event_type,
         title: transactionTitle,
@@ -99,6 +138,7 @@ const processTransactionEvent = async (data) => {
             transaction_time: transactionTime,
             ...(numericBalance !== undefined ? { remaining_balance: numericBalance } : {}),
             ...(account_number ? { account_number: maskedAccount } : {}),
+            ...(accountOwner?.telegram_chat_id ? { telegram_chat_id: accountOwner.telegram_chat_id } : {}),
         },
     };
 
