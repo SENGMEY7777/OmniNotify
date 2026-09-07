@@ -4,8 +4,8 @@ const { uuid, channels, priorities } = require("./common");
 const metadata = Joi.object().max(20).unknown(false).default({});
 
 const transactionSchema = Joi.object({
-  user_id: uuid.required(),
-  template_id: uuid.required(),
+  user_id: uuid,
+  template_id: uuid,
   amount: Joi.number().precision(2).min(-999999999999).max(999999999999).required(),
   currency: Joi.string().trim().uppercase().pattern(/^[A-Z]{3}$/).default("USD"),
   account_number: Joi.string().trim().max(32).pattern(/^[A-Za-z0-9 -]+$/),
@@ -14,12 +14,12 @@ const transactionSchema = Joi.object({
   event_type: Joi.string().trim().uppercase().valid(
     "TRANSACTION_DEPOSIT", "TRANSACTION_TRANSFER", "TRANSACTION_WITHDRAW", "PAYMENT_BILL", "PAYMENT_FAILED"
   ).default("TRANSACTION_DEPOSIT"),
-  channel: Joi.string().trim().uppercase().valid(...channels).default("PUSH"),
+  channel: Joi.string().trim().uppercase().valid(...channels).default("TELEGRAM"),
   priority: Joi.string().trim().uppercase().valid(...priorities).default("NORMAL"),
   title: Joi.string().trim().min(1).max(255),
   body: Joi.string().trim().min(1).max(5000),
   metadata,
-}).unknown(false);
+}).or("user_id", "account_number").unknown(false);
 
 const otpSchema = Joi.object({
   user_id: uuid.required(),
