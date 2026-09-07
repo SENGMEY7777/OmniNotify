@@ -28,7 +28,7 @@ if (process.env.TELEGRAM_BOT_TOKEN) {
     } catch (_) {}
 }
 
-const sendTelegram = (chatId, text) => {
+const sendTelegram = (chatId, text, parseMode) => {
     return new Promise((resolve, reject) => {
         if (!process.env.TELEGRAM_BOT_TOKEN) {
             return reject(new Error("TELEGRAM_BOT_TOKEN is not configured"));
@@ -40,6 +40,7 @@ const sendTelegram = (chatId, text) => {
         const payload = JSON.stringify({
             chat_id: chatId,
             text,
+            ...(parseMode ? { parse_mode: parseMode } : {}),
         });
 
         const req = https.request(
@@ -113,9 +114,11 @@ const deliverNotification = async (notification) => {
         }
         const chatId = metadata?.telegram_chat_id || user?.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
         if (chatId) {
+            const telegramText = `${notification.title}\n\n${notification.body}`;
             await sendTelegram(
                 chatId,
-                `${notification.title}\n\n${notification.body}`
+                telegramText,
+                /<\/?(?:b|strong|code)>/i.test(telegramText) ? "HTML" : undefined
             );
         } else {
             console.warn("Telegram notification skipped: no chat_id found.");
