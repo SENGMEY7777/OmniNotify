@@ -2,6 +2,28 @@
 
 OmniNotify is a real-time notification platform for banking and account-security alerts. It supports in-app, email, SMS, Telegram, and socket-based notifications.
 
+## Table of contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Environment configuration](#environment-configuration)
+- [Core-banking transaction flow](#core-banking-transaction-flow)
+- [Authentication](#authentication)
+- [Main endpoints](#main-endpoints)
+- [Security controls](#security-controls)
+- [Developer Sandbox](#developer-sandbox)
+- [Frontend](#frontend)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Project status
+
+Active development. The API and frontend are suitable for local development and require production configuration and security review before live banking use.
+
 ## Features
 
 - Banking transaction notifications
@@ -43,6 +65,8 @@ Start development mode:
 ```bash
 npm run dev
 ```
+
+The development command starts the API and background notification worker together.
 
 The API runs on `http://localhost:3000` by default. The port can be changed with `PORT`.
 
@@ -230,6 +254,43 @@ OmniNotify/
 └── workers/              Background notification workers
 ```
 
+## Testing
+
+Syntax validation can be performed with:
+
+```bash
+node --check app.js
+```
+
+The project does not currently include an automated test suite. Add unit and integration tests before production deployment, especially for authentication, HMAC verification, account ownership, masking, and notification delivery.
+
+## Deployment
+
+For production:
+
+1. Provision MySQL and Redis.
+2. Configure secrets through the deployment environment, not committed files.
+3. Set `NODE_ENV=production` and configure `CORS_ORIGINS`.
+4. Set `RATE_LIMIT_TRUST_PROXY` only for a trusted reverse proxy.
+5. Run the API and worker as separate managed processes.
+6. Enable HTTPS and monitor health, delivery failures, and audit logs.
+7. Use a shared Redis-backed queue and rate-limit store for multiple API instances.
+
+Example processes:
+
+```bash
+npm start
+npm run worker
+```
+
+## Contributing
+
+1. Create a feature branch.
+2. Keep secrets and personal data out of commits and logs.
+3. Add or update validation and tests for behavior changes.
+4. Run syntax checks and the frontend production build before submitting changes.
+5. Document new environment variables and API behavior in this README.
+
 ## Production checklist
 
 - Generate new random JWT and service-token secrets.
@@ -241,3 +302,7 @@ OmniNotify/
 - Verify Telegram and SMTP credentials are stored outside source control.
 - Confirm account numbers and transaction messages are masked in logs and responses.
 - Restrict database permissions for the application user.
+
+## License
+
+No license has been declared yet. Add an explicit license before distributing this project publicly.
