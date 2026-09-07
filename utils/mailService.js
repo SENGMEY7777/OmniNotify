@@ -11,7 +11,8 @@ const escapeHtml = (value) => String(value ?? '')
 
 // send verification link mail
 const sendVerificationEmail = async (to, token, fullName) => {
-  const verificationLink = `http://localhost:3000/api/auth/users/verify-email?token=${token}`;
+  const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
   const verifyUrl = verificationLink;
   const safeName = escapeHtml(fullName || 'there');
  
