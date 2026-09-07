@@ -28,7 +28,7 @@ const findAuditById = async (audit_id) => {
         [audit_id]
     );
 
-    return result[0];
+    return result;
 }
 
 const getAuditStats = async () => {
