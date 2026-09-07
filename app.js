@@ -5,46 +5,37 @@ const setupSocked = require('./configs/socked');
 const { bootTelegramBot } = require('./configs/telegram');
 const compression = require('compression');
 const cors = require('cors');
-const { rateLimit } = require('express-rate-limit');
+const { apiRateLimiter } = require('./middlewares/rateLimiters');
+const { requestContext, securityHeaders } = require('./middlewares/securityMiddleware');
 
 const app = express();
+app.disable('x-powered-by');
+
+// Set RATE_LIMIT_TRUST_PROXY=1 only when the API is behind one trusted proxy.
+app.set('trust proxy', Number(process.env.RATE_LIMIT_TRUST_PROXY || 0));
 
 const port = process.env.PORT || 3000;
 
+app.use(requestContext);
+app.use(securityHeaders);
+
 // CORS must run before rate-limit responses so the frontend can read 429 errors.
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS'));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Service-Token', 'X-Signature', 'X-Timestamp', 'X-Request-Id'],
   exposedHeaders: ['Retry-After', 'RateLimit'],
 }));
 
-const apiRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 100,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many requests. Please try again later.',
-  },
-});
-
-const loginRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 5,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  message: {
-    success: false,
-    message: 'Too many login attempts. Please try again later.',
-  },
-});
-
 app.use('/api', apiRateLimiter);
-app.post([
-  '/api/auth/admin/login',
-  '/api/auth/user/login',
-  '/api/auth/users/login',
-], loginRateLimiter);
 
 app.use(compression({
   threshold: 1024,
@@ -57,7 +48,7 @@ app.use(compression({
   },
 }));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '1mb', strict: true }));
 const httpServer = http.createServer(app);
 
 
@@ -98,9 +89,12 @@ app.use((req, res) => {
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
-  const status = error.statusCode || error.status || 500;
+  const status = error.type === 'entity.parse.failed' || error.type === 'entity.too.large'
+    ? 400
+    : (error.statusCode || error.status || 500);
   res.status(status).json({
     success: false,
+    request_id: req.requestId,
     message: status >= 500 ? "Internal server error" : error.message,
   });
 });
@@ -113,6 +107,25 @@ global.appIo = io;
 
 const startServer = async () => {
   const pool = require('./configs/db');
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS accounts (
+        account_id CHAR(36) NOT NULL PRIMARY KEY,
+        user_id VARCHAR(64) NOT NULL,
+        account_number VARCHAR(32) NOT NULL UNIQUE,
+        account_type VARCHAR(100) NOT NULL DEFAULT 'USD Savings',
+        currency CHAR(3) NOT NULL DEFAULT 'USD',
+        status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_accounts_user_id (user_id),
+        INDEX idx_accounts_status (status)
+      )
+    `);
+  } catch (error) {
+    console.error(`Account table initialization failed: ${error.message}`);
+  }
+
   try {
     await pool.query("ALTER TABLE notifications MODIFY COLUMN status VARCHAR(32) NOT NULL DEFAULT 'PENDING'");
   } catch (_) {
