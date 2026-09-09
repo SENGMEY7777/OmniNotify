@@ -38,7 +38,7 @@ const createLoginAlert = async (user, token, requestMeta = {}) => {
             hour12: true
         });
         const device = getDeviceName(requestMeta.userAgent);
-        const ip = requestMeta.ip || "Unknown IP";
+        const ip = requestMeta.ip || "unknown";
         const alertBody = [
             "🔐 Security Alert: New Login Detected",
             "",
