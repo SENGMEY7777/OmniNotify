@@ -1,7 +1,7 @@
 const { v4: uuidv4 } = require("uuid");
 const authModel = require("../../models/user/authModel");
 const notificationModel = require("../../models/user/notificationModel");
-const { sendTelegram } = require("../notificationDeliveryService");
+const { enqueueNotification } = require("../notificationQueueService");
 const { emitNotification } = require("../../configs/socked");
 
 const getNotifications = async (userId, query) => {
@@ -30,16 +30,28 @@ const remove = async (notificationId, userId) => {
 };
 
 const simulateNotification = async (userId, data = {}) => {
-    const user = await authModel.findUserById(userId);
-    if (!user) throw new Error("User not found");
+    const targetUserId = String(data.recipient_user_id || "").trim();
+    const targetPhone = String(data.phone_number || "").trim();
+    const [sender, user] = await Promise.all([
+        authModel.findUserById(userId),
+        targetUserId
+            ? authModel.findUserById(targetUserId)
+            : (targetPhone ? authModel.findUserByPhoneNumber(targetPhone) : Promise.resolve(null)),
+    ]);
+    if (!sender) throw new Error("User not found");
 
     const channel = String(data.channel || "IN_APP").toUpperCase();
+    const target = user || sender;
+    if (!target) throw new Error(`No user found with phone number '${targetPhone}'`);
+    if (targetUserId && String(target.role || '').toLowerCase() !== 'user') {
+        throw new Error('Developer Sandbox can target user accounts only');
+    }
     const title = data.title || "Developer Sandbox Notification";
     const body = data.body || "This is a test notification from Developer Sandbox.";
     const event_type = data.event_type || "SYSTEM_ALERT";
     const priority = String(data.priority || "HIGH").toUpperCase();
 
-    const targetChatId = user.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
+    const targetChatId = target.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
 
     if (channel === "TELEGRAM" && !targetChatId) {
         throw new Error("Telegram is not linked yet. Please click 'Link Bot' above and tap START in Telegram.");
@@ -65,44 +77,30 @@ const simulateNotification = async (userId, data = {}) => {
     const notification = {
         notification_id: notificationId,
         template_id: templateId,
-        user_id: userId,
+        user_id: target.user_id,
         event_type,
         title,
         body,
         channel: channel === "IN_APP" ? "PUSH" : channel,
         priority,
-        status: "DELIVERED",
+        status: "PENDING",
         metadata: {
             is_sandbox_simulation: true,
+            ...(targetPhone ? { phone_number: targetPhone } : {}),
             ...(targetChatId ? { telegram_chat_id: targetChatId } : {})
         }
     };
 
-    // 1. Dispatch to real channel
-    if (channel === "TELEGRAM" && targetChatId) {
-        await sendTelegram(targetChatId, `${title}\n\n${body}`);
-    } else if (channel === "EMAIL" && user.email) {
-        try {
-            const { sendNotificationEmail } = require("../../utils/mailService");
-            await sendNotificationEmail(user.email, title, body, notification.metadata);
-        } catch (_) {}
-    } else if (channel === "SMS" && user.phone_number) {
-        try {
-            const { sendPlasgateSms } = require("../plasgateSmsService");
-            if ((process.env.SMS_MODE || "mock").toLowerCase() !== "mock") {
-                await sendPlasgateSms(user.phone_number, `${title}: ${body}`);
-            }
-        } catch (_) {}
-    }
+    // Persist and enqueue before returning. External providers can be slow or
+    // temporarily unavailable, so the sandbox request must not wait on them.
+    notification.status = "QUEUED";
+    const adminNotifModel = require("../../models/admin/notificationModel");
+    await adminNotifModel.create(notification);
 
-    // 2. Persist to DB
-    try {
-        const adminNotifModel = require("../../models/admin/notificationModel");
-        await adminNotifModel.create(notification);
-    } catch (_) {}
-
-    // 3. Emit via socket to client
-    emitNotification(global.appIo, userId, notification);
+    // The dashboard gets the event immediately; the worker handles Telegram,
+    // email, and SMS delivery in the background.
+    emitNotification(global.appIo, target.user_id, notification);
+    await enqueueNotification(notification);
 
     return notification;
 };
