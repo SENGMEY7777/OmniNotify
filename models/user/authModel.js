@@ -44,13 +44,37 @@ const findAllUsers = async () => {
 };
 
 const findPhoneNumber = async (phone_number) => {
+    const raw = String(phone_number || '').trim();
+    const digits = raw.replace(/[\s()+-]/g, '');
+    const candidates = new Set([raw, digits]);
+    if (digits.startsWith('0')) candidates.add(`855${digits.slice(1)}`);
+    if (digits.startsWith('855')) candidates.add(`0${digits.slice(3)}`);
+
     const [result] = await pool.query(
-        "SELECT * FROM users WHERE phone_number = ? LIMIT 1",
-        [phone_number]
+        `SELECT * FROM users WHERE phone_number IN (${[...candidates].map(() => '?').join(', ')}) LIMIT 1`,
+        [...candidates]
     );
 
     return result[0];
 }
+
+const findUserByPhoneNumber = async (phone_number) => {
+    const raw = String(phone_number || '').trim();
+    const digits = raw.replace(/[\s()+-]/g, '');
+    const candidates = new Set([raw, digits]);
+    if (digits.startsWith('0')) candidates.add(`855${digits.slice(1)}`);
+    if (digits.startsWith('855')) candidates.add(`0${digits.slice(3)}`);
+
+    const [result] = await pool.query(
+        `SELECT * FROM users
+          WHERE role = 'user'
+            AND phone_number IN (${[...candidates].map(() => '?').join(', ')})
+          LIMIT 1`,
+        [...candidates]
+    );
+
+    return result[0];
+};
 
 const register = async (body) => {
     const arr = [
@@ -198,6 +222,7 @@ module.exports = {
     findUserById,
     findAllUsers,
     findPhoneNumber,
+    findUserByPhoneNumber,
     register,
     updateVerificationToken,
     findByVerificationToken,
