@@ -59,6 +59,7 @@ const userRoutes = require('./routes/user/authRoutes');
 const userNotificationRoutes = require('./routes/user/notificationRoutes');
 const telegramRoutes = require('./routes/user/telegramRoutes');
 const profileRoutes = require('./routes/user/profielRoute');
+const deviceRoutes = require('./routes/user/deviceRoutes');
 const bankingEventRoutes = require('./routes/banking/eventRoute');
 const loginEventRoutes = require('./routes/events/loginEventRoute');
 const auditLogRoutes = require('./routes/admin/auditLogRoute');
@@ -77,6 +78,8 @@ app.use('/api/auth/user/telegram', telegramRoutes);
 app.use('/api/auth/users/telegram', telegramRoutes);
 app.use('/api/auth/user/profile', profileRoutes);
 app.use('/api/auth/users/profile', profileRoutes);
+app.use('/api/auth/user', deviceRoutes);
+app.use('/api/auth/users', deviceRoutes);
 app.use('/api/banking', bankingEventRoutes);
 app.use('/api/events', loginEventRoutes);
 app.use('/api/banking/audit', bankingEventRoutes);
@@ -124,6 +127,26 @@ const startServer = async () => {
     `);
   } catch (error) {
     console.error(`Account table initialization failed: ${error.message}`);
+  }
+
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS user_devices (
+        device_id VARCHAR(128) NOT NULL,
+        user_id VARCHAR(64) NOT NULL,
+        socket_id VARCHAR(128) NULL,
+        device_type VARCHAR(160) NOT NULL DEFAULT 'Unknown device',
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (device_id),
+        INDEX idx_user_devices_user_id (user_id),
+        INDEX idx_user_devices_active (user_id, is_active),
+        INDEX idx_user_devices_socket_id (socket_id)
+      )
+    `);
+  } catch (error) {
+    console.error(`User devices table initialization failed: ${error.message}`);
   }
 
   try {
