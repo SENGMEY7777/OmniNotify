@@ -58,8 +58,8 @@ const userRoom = (userId) => `user-${userId}`;
 
 const emitNotification = (io, userId, notification) => {
     if (!io) return;
-    // Broadcast notification once to all connected clients
-    io.emit("notification", notification);
+    // Deliver the notification only to the intended user's dashboard.
+    io.to(userRoom(userId)).emit("notification", notification);
 };
 
 module.exports = setupSocked;
