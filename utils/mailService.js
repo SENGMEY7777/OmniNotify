@@ -296,7 +296,7 @@ const sendLoginAlertEmail = async (email, fullName, ipAddress) => {
         timeZone: "Asia/Phnom_Penh"
     });
     const safeName = escapeHtml(fullName || 'there');
-    const safeIp = escapeHtml(ipAddress || 'Unknown IP');
+    const safeIp = escapeHtml(ipAddress || 'unknown');
 
     const mailOptions = {
         from: `"OmniNotify Security" <${senderAddress}>`,
