@@ -113,16 +113,14 @@ const deliverNotification = async (notification) => {
             try { metadata = JSON.parse(metadata); } catch(e) {}
         }
         const chatId = metadata?.telegram_chat_id || user?.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
-        if (chatId) {
-            const telegramText = `${notification.title}\n\n${notification.body}`;
-            await sendTelegram(
-                chatId,
-                telegramText,
-                /<\/?(?:b|strong|code)>/i.test(telegramText) ? "HTML" : undefined
-            );
-        } else {
-            console.warn("Telegram notification skipped: no chat_id found.");
-        }
+        if (!chatId) throw new Error("Telegram chat is not linked for this user");
+
+        const telegramText = `${notification.title}\n\n${notification.body}`;
+        await sendTelegram(
+            chatId,
+            telegramText,
+            /<\/?(?:b|strong|code)>/i.test(telegramText) ? "HTML" : undefined
+        );
     }
 
     if (channel === "SMS" || channel === "ALL") {
