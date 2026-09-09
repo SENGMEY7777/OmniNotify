@@ -3,6 +3,7 @@ const auditService = require("../../services/admin/auditService");
 const sendResponse = require("../../utils/responeHelper");
 const { emitNotification } = require("../../configs/socked");
 const { enqueueNotification } = require("../../services/notificationQueueService");
+const { getClientIp } = require("../../utils/requestIp");
 
 const createNotification = async (req, res) => {
     try {
@@ -18,7 +19,7 @@ const createNotification = async (req, res) => {
             entity_type: "NOTIFICATION",
             entity_id: result.notification_id,
             new_value: response,
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
             user_agent: req.get("user-agent")
         });
 
@@ -38,7 +39,7 @@ const updateNotification = async (req, res) => {
             entity_type: "NOTIFICATION",
             entity_id: req.params.id,
             new_value: req.body,
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
             user_agent: req.get("user-agent")
         });
 
@@ -58,7 +59,7 @@ const removeNotification = async (req, res) => {
             entity_type: "NOTIFICATION",
             entity_id: req.params.id,
             old_value: result.previous_data,
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
             user_agent: req.get("user-agent")
         });
 
@@ -80,7 +81,7 @@ const cancelNotification = async (req, res) => {
             entity_id: req.params.id,
             old_value: { status: result.previous_status },
             new_value: { status: "CANCELLED" },
-            ip_address: req.ip,
+            ip_address: getClientIp(req),
             user_agent: req.get("user-agent")
         });
 
