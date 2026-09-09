@@ -74,7 +74,17 @@ const getState = async () => notifyModel.getChannelStats();
 const getDashboardStats = async (query = {}) => {
     const days = Math.min(Math.max(Number(query.days) || 7, 1), 366);
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-    const endDate = query.to || new Date().toISOString().slice(0, 10);
+    const getBusinessDate = () => {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Phnom_Penh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).formatToParts(new Date());
+        const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+        return `${values.year}-${values.month}-${values.day}`;
+    };
+    const endDate = query.to || getBusinessDate();
     const startDate = query.from || (() => {
         const date = new Date(`${endDate}T00:00:00Z`);
         date.setUTCDate(date.getUTCDate() - (days - 1));
