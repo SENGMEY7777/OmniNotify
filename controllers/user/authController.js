@@ -1,6 +1,7 @@
 const authService = require("../../services/user/authService");
 const auditService = require("../../services/admin/auditService");
 const sendResponse = require("../../utils/responeHelper");
+const { getClientIp } = require("../../utils/requestIp");
 
 const register = async (req, res) => {
     try {
@@ -9,7 +10,7 @@ const register = async (req, res) => {
         await auditService.writeAuditLog({
             user_id: result.user_id, action: "REGISTER", entity_type: "USER", entity_id: result.user_id,
             new_value: { email: result.email, full_name: result.full_name },
-            ip_address: req.ip, user_agent: req.get("user-agent")
+            ip_address: getClientIp(req), user_agent: req.get("user-agent")
         });
         sendResponse(res, 200, true, "Register successfully", result);
     } catch (error) {
@@ -39,7 +40,7 @@ const login = async (req, res) => {
     try {
         const { email, password_hash } = req.validateBody || req.body || {};
         const result = await authService.login(email, password_hash, {
-            ip: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress,
+            ip: getClientIp(req),
             userAgent: req.headers["user-agent"] || "Unknown"
         });
         sendResponse(res, 200, true, "Login successfully", result);
@@ -48,7 +49,7 @@ const login = async (req, res) => {
         setImmediate(() => {
             auditService.writeAuditLog({
                 user_id: result.user.user_id, action: "LOGIN_SUCCESS", entity_type: "USER",
-                entity_id: result.user.user_id, ip_address: req.ip, user_agent: req.get("user-agent")
+                entity_id: result.user.user_id, ip_address: getClientIp(req), user_agent: req.get("user-agent")
             }).catch(() => {});
         });
     } catch (error) {
@@ -83,7 +84,7 @@ const logout = async (req, res) => {
         await authService.logout(req.token);
         await auditService.writeAuditLog({
             user_id: req.user.id, action: "LOGOUT", entity_type: "USER", entity_id: req.user.id,
-            ip_address: req.ip, user_agent: req.get("user-agent")
+            ip_address: getClientIp(req), user_agent: req.get("user-agent")
         });
         sendResponse(res, 200, true, "Logout successfully");
     } catch (error) {
