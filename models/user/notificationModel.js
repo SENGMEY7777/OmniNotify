@@ -42,17 +42,35 @@ const markRead = async (notificationId, userId) => {
 const deleteForUser = async (notificationId, userId) => {
     if (!notificationId) return { notification_id: notificationId, is_deleted: true, deleted_at: new Date().toISOString() };
     if (String(notificationId).startsWith("sandbox_")) {
-        return { notification_id: notificationId, is_deleted: true, deleted_at: new Date().toISOString() };
+        const err = new Error("Unread notifications cannot be deleted. Mark the notification as read first.");
+        err.statusCode = 403;
+        throw err;
     }
 
     // Check if the notification is a locked security/login alert
     const [existing] = await pool.query(
-        `SELECT notification_id, event_type FROM notifications WHERE notification_id = ? AND deleted_at IS NULL LIMIT 1`,
-        [notificationId]
+        `SELECT notification_id, event_type, read_at, status
+           FROM notifications
+          WHERE notification_id = ?
+            AND (user_id = ? OR user_id IS NULL)
+            AND deleted_at IS NULL
+          LIMIT 1`,
+        [notificationId, userId]
     );
 
+    if (existing.length === 0) {
+        throw new Error("Notification not found");
+    }
+
+    const current = existing[0];
+    if (!current.read_at && String(current.status || '').toUpperCase() !== 'READ') {
+        const err = new Error("Unread notifications cannot be deleted. Mark the notification as read first.");
+        err.statusCode = 403;
+        throw err;
+    }
+
     if (existing.length > 0) {
-        const eventType = String(existing[0].event_type || "").toUpperCase();
+        const eventType = String(current.event_type || "").toUpperCase();
         if (
             eventType === "USER_LOGIN" ||
             eventType === "LOGIN_SUCCESS_ALERT" ||
