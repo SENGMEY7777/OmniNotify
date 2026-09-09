@@ -369,7 +369,7 @@ const softDeleteNotification = async (notificationId) => {
 
     // 1. Fetch existing notification to check event type
     const [rows] = await pool.query(
-        "SELECT notification_id, event_type, title, status FROM notifications WHERE notification_id = ? AND deleted_at IS NULL LIMIT 1",
+        "SELECT notification_id, event_type, title, status, read_at FROM notifications WHERE notification_id = ? AND deleted_at IS NULL LIMIT 1",
         [notificationId]
     );
 
@@ -378,6 +378,11 @@ const softDeleteNotification = async (notificationId) => {
     }
 
     const n = rows[0];
+    if (!n.read_at && String(n.status || '').toUpperCase() !== 'READ') {
+        const err = new Error("Unread notifications cannot be deleted. Mark the notification as read first.");
+        err.statusCode = 403;
+        throw err;
+    }
     const eventType = String(n.event_type || "").toUpperCase();
     const title = String(n.title || "").toUpperCase();
 
