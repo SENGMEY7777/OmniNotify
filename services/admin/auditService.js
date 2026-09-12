@@ -15,11 +15,7 @@ const writeAuditLog = async (details) => {
     }
 };
 
-const getAuditLogs = async () => {
-    const result = await auditModel.findAllAuditLogs();
-
-    return result;
-}
+const getAuditLogs = async (query = {}) => auditModel.findAllAuditLogs(query);
 
 const getAuditLogById = async (auditId) => {
     const auditLog = await auditModel.findAuditById(auditId);
