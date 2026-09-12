@@ -7,6 +7,7 @@ const compression = require('compression');
 const cors = require('cors');
 const { apiRateLimiter } = require('./middlewares/rateLimiters');
 const { requestContext, securityHeaders } = require('./middlewares/securityMiddleware');
+const sendResponse = require('./utils/responeHelper');
 
 const app = express();
 app.disable('x-powered-by');
@@ -87,7 +88,7 @@ app.use('/api/admin/audit', auditLogRoutes);
 app.use('/api/auth/admin/profile', adminProfileRoutes);
 
 app.use((req, res) => {
-  res.status(404).json({ success: false, message: "Endpoint not found" });
+  sendResponse(res, 404, false, "Endpoint not found", null, { code: 'NOT_FOUND' });
 });
 
 app.use((error, req, res, next) => {
@@ -95,11 +96,14 @@ app.use((error, req, res, next) => {
   const status = error.type === 'entity.parse.failed' || error.type === 'entity.too.large'
     ? 400
     : (error.statusCode || error.status || 500);
-  res.status(status).json({
-    success: false,
-    request_id: req.requestId,
-    message: status >= 500 ? "Internal server error" : error.message,
-  });
+  sendResponse(
+    res,
+    status,
+    false,
+    status >= 500 ? "Internal server error" : error.message,
+    null,
+    { code: status >= 500 ? 'INTERNAL_ERROR' : 'INVALID_REQUEST' }
+  );
 });
 
 
@@ -155,6 +159,14 @@ const startServer = async () => {
     try {
       await pool.query("ALTER TABLE notifications MODIFY COLUMN status ENUM('PENDING', 'QUEUED', 'DELIVERED', 'FAILED', 'READ', 'CANCELLED') NOT NULL DEFAULT 'PENDING'");
     } catch (_) {}
+  }
+
+  // Keep the database priority values aligned with the API validators and
+  // Developer Sandbox. Older installations may only allow NORMAL/HIGH.
+  try {
+    await pool.query("ALTER TABLE notifications MODIFY COLUMN priority ENUM('LOW', 'NORMAL', 'HIGH', 'CRITICAL') NOT NULL DEFAULT 'NORMAL'");
+  } catch (error) {
+    console.warn(`Notification priority migration failed: ${error.message}`);
   }
 
   let telegramBot = null;
