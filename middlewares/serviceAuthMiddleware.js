@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const sendResponse = require("../utils/responeHelper");
 
 const auhthenticateService = (req, res, next) => {
     const serviceToken = req.get("x-service-token");
@@ -9,10 +10,14 @@ const auhthenticateService = (req, res, next) => {
         && provided.length === expected.length
         && crypto.timingSafeEqual(provided, expected);
     if(!valid){
-        return res.status(401).json({
-            result: false,
-            message: "Unauthorized: Invalid or missing X-Service-Token header"
-        });
+        return sendResponse(
+            res,
+            401,
+            false,
+            "Unauthorized: Invalid or missing X-Service-Token header",
+            null,
+            { code: 'INVALID_SERVICE_TOKEN' }
+        );
     }
     next();
 }
