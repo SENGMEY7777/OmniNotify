@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const jwtConfig = require("../configs/jwt");
 const sessionModel = require("../models/sessionModel");
+const sendResponse = require("../utils/responeHelper");
 
 
 const authenticate = async (req, res, next) => {
@@ -8,7 +9,7 @@ const authenticate = async (req, res, next) => {
     const parts = typeof authHeader === "string" ? authHeader.trim().split(/\s+/) : [];
 
     if (parts.length !== 2 || parts[0].toLowerCase() !== "bearer" || !parts[1]) {
-        return res.status(401).json({ result: false, message: "Unauthorized" });
+        return sendResponse(res, 401, false, "Unauthorized", null, { code: 'AUTHENTICATION_REQUIRED' });
     }
 
     try {
@@ -17,7 +18,7 @@ const authenticate = async (req, res, next) => {
         const account = await sessionModel.findUserByToken(token);
 
         if (!account || account.user_id !== decoded.id) {
-            return res.status(401).json({ result: false, message: "Invalid token" });
+            return sendResponse(res, 401, false, "Invalid token", null, { code: 'INVALID_TOKEN' });
         }
 
         req.user = {
@@ -30,13 +31,13 @@ const authenticate = async (req, res, next) => {
         req.token = token;
         return next();
     } catch (error) {
-        return res.status(401).json({ result: false, message: "Invalid token" });
+        return sendResponse(res, 401, false, "Invalid token", null, { code: 'INVALID_TOKEN' });
     }
 };
 
 const requireRole = (...allowedRoles) => (req, res, next) => {
     if (!req.user || !allowedRoles.includes(req.user.role)) {
-        return res.status(403).json({ result: false, message: "Forbidden" });
+        return sendResponse(res, 403, false, "Forbidden", null, { code: 'FORBIDDEN' });
     }
     return next();
 };
