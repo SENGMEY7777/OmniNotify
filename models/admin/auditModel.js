@@ -14,12 +14,39 @@ const createAuditLog = async ({
     return result;
 };
 
-const findAllAuditLogs = async () => {
-    const [result] = await pool.query(
-        "SELECT * FROM audit_logs ORDER BY created_at DESC"
-    );
+const findAllAuditLogs = async ({ page = 1, limit = 20, action } = {}) => {
+    const safePage = Math.max(Number(page) || 1, 1);
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
+    const offset = (safePage - 1) * safeLimit;
+    const where = [];
+    const params = [];
 
-    return result;
+    if (action) {
+        where.push('action LIKE ?');
+        params.push(`%${String(action).trim()}%`);
+    }
+
+    const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [[countRows], [rows]] = await Promise.all([
+        pool.query(`SELECT COUNT(*) AS total FROM audit_logs ${whereClause}`, params),
+        pool.query(
+            `SELECT * FROM audit_logs ${whereClause}
+             ORDER BY created_at DESC
+             LIMIT ? OFFSET ?`,
+            [...params, safeLimit, offset]
+        ),
+    ]);
+
+    const total = Number(countRows[0]?.total || 0);
+    return {
+        audit_logs: rows,
+        pagination: {
+            page: safePage,
+            limit: safeLimit,
+            total,
+            total_pages: Math.max(1, Math.ceil(total / safeLimit)),
+        },
+    };
 };
 
 const findAuditById = async (audit_id) => {
@@ -28,7 +55,7 @@ const findAuditById = async (audit_id) => {
         [audit_id]
     );
 
-    return result;
+    return result[0] || null;
 }
 
 const getAuditStats = async () => {
@@ -52,7 +79,7 @@ const getAllAuditLogs = async (page, limit) => {
         [limit, offset]
     );
 
-    return result[0];
+    return result;
 }
 
 module.exports = {
