@@ -49,7 +49,12 @@ const simulateNotification = async (userId, data = {}) => {
     const title = data.title || "Developer Sandbox Notification";
     const body = data.body || "This is a test notification from Developer Sandbox.";
     const event_type = data.event_type || "SYSTEM_ALERT";
-    const priority = String(data.priority || "HIGH").toUpperCase();
+    const requestedPriority = String(data.priority || "HIGH").toUpperCase();
+    const validPriorities = new Set(["LOW", "NORMAL", "HIGH", "CRITICAL"]);
+    if (!validPriorities.has(requestedPriority)) {
+        throw new Error("priority must be LOW, NORMAL, HIGH, or CRITICAL");
+    }
+    const priority = requestedPriority;
 
     const targetChatId = target.telegram_chat_id || process.env.TELEGRAM_LOGIN_CHAT_ID;
 
