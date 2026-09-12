@@ -30,6 +30,12 @@ const pageQuerySchema = Joi.object({
   unread: Joi.boolean().truthy("true").falsy("false"),
 }).unknown(false);
 
+const auditQuerySchema = Joi.object({
+  page: Joi.number().integer().min(1).max(100000).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
+  action: Joi.string().trim().max(64),
+}).unknown(false);
+
 const dateQuery = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
   const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
@@ -81,6 +87,7 @@ module.exports = {
   priorities,
   idParamsSchema,
   pageQuerySchema,
+  auditQuerySchema,
   notificationQuerySchema,
   deliveryLogQuerySchema,
   dashboardQuerySchema,
