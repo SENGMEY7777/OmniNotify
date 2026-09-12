@@ -1,4 +1,5 @@
 const db = require('../configs/db');
+const sendResponse = require('../utils/responeHelper');
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const MAX_KEY_LENGTH = 255;
@@ -23,10 +24,14 @@ const checkIdempotency = async (req, res, next) => {
   if (!idempotencyKey) return next();
 
   if (idempotencyKey.length > MAX_KEY_LENGTH) {
-    return res.status(400).json({
-      success: false,
-      message: `Idempotency-Key must be ${MAX_KEY_LENGTH} characters or fewer`
-    });
+    return sendResponse(
+      res,
+      400,
+      false,
+      `Idempotency-Key must be ${MAX_KEY_LENGTH} characters or fewer`,
+      null,
+      { code: 'INVALID_IDEMPOTENCY_KEY' }
+    );
   }
 
   const userId = getUserId(req);
