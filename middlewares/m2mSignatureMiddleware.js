@@ -1,12 +1,7 @@
 require('dotenv').config();
 const { verifyHmac } = require('../utils/hmacHelper');
+const sendResponse = require('../utils/responeHelper');
 
-/**
- * Enterprise M2M Webhook Authentication
- * Supports:
- *  1. HMAC-SHA256 Cryptographic Signatures (with Replay Attack protection)
- *  2. Legacy X-Service-Token (Backwards compatibility with Simulator)
- */
 const verifyM2MAuthentication = (req, res, next) => {
   const secret = process.env.SERVICE_SECRET || 'banking_service_secret_2026';
 
@@ -14,15 +9,13 @@ const verifyM2MAuthentication = (req, res, next) => {
   const timestamp = req.headers['x-timestamp'];
   const serviceToken = req.headers['x-service-token'];
 
-  // 1. High-Security Path: HMAC-SHA256 Signature Verification
   if (signature && timestamp) {
     const result = verifyHmac(signature, timestamp, req.body, secret);
 
     if (!result.valid) {
       const status = result.error.includes('timestamp') ? 401 : 403;
-      return res.status(status).json({
-        success: false,
-        message: `Unauthorized: ${result.error}`
+      return sendResponse(res, status, false, `Unauthorized: ${result.error}`, null, {
+        code: status === 401 ? 'INVALID_M2M_TIMESTAMP' : 'INVALID_M2M_SIGNATURE',
       });
     }
 
@@ -30,12 +23,11 @@ const verifyM2MAuthentication = (req, res, next) => {
     return next();
   }
 
-  // 2. Standard Path: Static X-Service-Token
+
   if (serviceToken) {
     if (serviceToken !== secret) {
-      return res.status(403).json({
-        success: false,
-        message: 'Forbidden: Invalid X-Service-Token'
+      return sendResponse(res, 403, false, 'Forbidden: Invalid X-Service-Token', null, {
+        code: 'INVALID_SERVICE_TOKEN',
       });
     }
 
@@ -43,10 +35,9 @@ const verifyM2MAuthentication = (req, res, next) => {
     return next();
   }
 
-  // If neither provided
-  return res.status(401).json({
-    success: false,
-    message: 'Unauthorized: Missing X-Signature or X-Service-Token header'
+
+  return sendResponse(res, 401, false, 'Unauthorized: Missing X-Signature or X-Service-Token header', null, {
+    code: 'M2M_CREDENTIALS_REQUIRED',
   });
 };
 
