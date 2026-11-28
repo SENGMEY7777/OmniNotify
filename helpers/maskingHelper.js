@@ -1,5 +1,4 @@
-// Values returned to clients or written to audit logs must be sanitized.
-// Do not use these helpers for actual email/SMS delivery addresses.
+
 const REMOVED_KEYS = new Set([
   'password', 'password_hash', 'confirm_password', 'token', 'access_token',
   'refresh_token', 'verification_token', 'verification_expires', 'otp',
